@@ -202,14 +202,14 @@ int pyvmdk_disk_types_init_type(
 	}
 #if PY_MAJOR_VERSION >= 3
 	value_object = PyLong_FromLong(
-	                LIBVMDK_DISK_TYPE_DEVICE_PARITIONED );
+	                LIBVMDK_DISK_TYPE_DEVICE_PARTITIONED );
 #else
 	value_object = PyInt_FromLong(
-	                LIBVMDK_DISK_TYPE_DEVICE_PARITIONED );
+	                LIBVMDK_DISK_TYPE_DEVICE_PARTITIONED );
 #endif
 	if( PyDict_SetItemString(
 	     type_object->tp_dict,
-	     "DEVICE_PARITIONED",
+	     "DEVICE_PARTITIONED",
 	     value_object ) != 0 )
 	{
 		goto on_error;

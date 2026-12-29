@@ -372,7 +372,7 @@ void vmdk_test_extent_file_build_vmdk_header(
 	 1 );
 	byte_stream_copy_from_uint32_little_endian(
 	 header->flags,
-	 LIBVMDK_FLAG_NEW_LINE_DETECION_VALID | LIBVMDK_FLAG_USE_SECONDARY_GRAIN_DIRECTORY );
+	 LIBVMDK_FLAG_NEW_LINE_DETECTION_VALID | LIBVMDK_FLAG_USE_SECONDARY_GRAIN_DIRECTORY );
 	byte_stream_copy_from_uint64_little_endian(
 	 header->maximum_data_number_of_sectors,
 	 (uint64_t) 64 );

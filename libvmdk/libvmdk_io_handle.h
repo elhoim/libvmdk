@@ -60,7 +60,7 @@ struct libvmdk_io_handle
 	 */
 	uint16_t compression_method;
 
-	/* Value to indicate if abort was signalled
+	/* Value to indicate if abort was signaled
 	 */
 	int abort;
 };

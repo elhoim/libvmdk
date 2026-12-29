@@ -818,7 +818,7 @@ int libvmdk_descriptor_file_read_header(
 		value        = &( line_string_segment[ line_string_segment_index ] );
 		value_length = line_string_segment_size - 1;
 
-		/* Ingore quotes at the beginning of the value data
+		/* Ignore quotes at the beginning of the value data
 		 */
 		if( ( line_string_segment[ line_string_segment_index ] == '"' )
 		 || ( line_string_segment[ line_string_segment_index ] == '\'' ) )
@@ -827,7 +827,7 @@ int libvmdk_descriptor_file_read_header(
 			value++;
 			value_length--;
 		}
-		/* Ingore quotes at the end of the value data
+		/* Ignore quotes at the end of the value data
 		 */
 		if( ( value_length > line_string_segment_index )
 		 && ( ( line_string_segment[ value_length - 1 ] == '"' )
@@ -1199,7 +1199,7 @@ int libvmdk_descriptor_file_read_header(
 					     "partitionedDevice",
 					     17 ) == 0 )
 					{
-						descriptor_file->disk_type = LIBVMDK_DISK_TYPE_DEVICE_PARITIONED;
+						descriptor_file->disk_type = LIBVMDK_DISK_TYPE_DEVICE_PARTITIONED;
 					}
 				}
 				else if( value_length == 18 )
@@ -2042,7 +2042,7 @@ int libvmdk_descriptor_file_read_change_tracking_file(
 #endif
 		value_length = line_string_segment_size - 1;
 
-		/* Ingore quotes at the beginning of the value data
+		/* Ignore quotes at the beginning of the value data
 		 */
 		if( ( line_string_segment[ line_string_segment_index ] == '"' )
 		 || ( line_string_segment[ line_string_segment_index ] == '\'' ) )
@@ -2053,7 +2053,7 @@ int libvmdk_descriptor_file_read_change_tracking_file(
 #endif
 			value_length--;
 		}
-		/* Ingore quotes at the end of the value data
+		/* Ignore quotes at the end of the value data
 		 */
 		if( ( value_length > line_string_segment_index )
 		 && ( ( line_string_segment[ value_length - 1 ] == '"' )
@@ -2433,7 +2433,7 @@ int libvmdk_descriptor_file_read_disk_database(
 #endif
 		value_length = line_string_segment_size - 1;
 
-		/* Ingore quotes at the beginning of the value data
+		/* Ignore quotes at the beginning of the value data
 		 */
 		if( ( line_string_segment[ line_string_segment_index ] == '"' )
 		 || ( line_string_segment[ line_string_segment_index ] == '\'' ) )
@@ -2444,7 +2444,7 @@ int libvmdk_descriptor_file_read_disk_database(
 #endif
 			value_length--;
 		}
-		/* Ingore quotes at the end of the value data
+		/* Ignore quotes at the end of the value data
 		 */
 		if( ( value_length > line_string_segment_index )
 		 && ( ( line_string_segment[ value_length - 1 ] == '"' )

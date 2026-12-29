@@ -40,7 +40,7 @@
 void libvmdk_debug_print_vmdk_flags(
       uint32_t flags )
 {
-	if( ( flags & LIBVMDK_FLAG_NEW_LINE_DETECION_VALID ) != 0 )
+	if( ( flags & LIBVMDK_FLAG_NEW_LINE_DETECTION_VALID ) != 0 )
 	{
 		libcnotify_printf(
 		 "\tNew line detection valid\n" );

@@ -413,10 +413,10 @@ int info_handle_file_fprint(
 			 "Device" );
 			break;
 
-		case LIBVMDK_DISK_TYPE_DEVICE_PARITIONED:
+		case LIBVMDK_DISK_TYPE_DEVICE_PARTITIONED:
 			fprintf(
 			 info_handle->notify_stream,
-			 "Device paritioned" );
+			 "Device partitioned" );
 			break;
 
 		case LIBVMDK_DISK_TYPE_MONOLITHIC_FLAT:
