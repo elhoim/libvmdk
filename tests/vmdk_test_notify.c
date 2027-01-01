@@ -29,6 +29,7 @@
 
 #include "vmdk_test_libcerror.h"
 #include "vmdk_test_libvmdk.h"
+#include "vmdk_test_libc.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_unused.h"
 
@@ -192,6 +193,95 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+/* Tests the libvmdk_notify functions with fclose failing
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_notify_stream_close_failures(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	result = libvmdk_notify_stream_open(
+	          "vmdk_test_notify.log",
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test fclose failing when the stream is replaced and when it is closed
+	 */
+	vmdk_test_fclose_attempts_before_fail = 0;
+
+	result = libvmdk_notify_set_stream(
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	vmdk_test_fclose_attempts_before_fail = 0;
+
+	result = libvmdk_notify_stream_close(
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_notify_stream_close(
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "vmdk_test_notify.log" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	vmdk_test_fclose_attempts_before_fail = -1;
+
+	libvmdk_notify_stream_close(
+	 NULL );
+
+	remove(
+	 "vmdk_test_notify.log" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_VMDK_TEST_LIBC ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -222,6 +312,14 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_notify_stream_close",
 	 vmdk_test_notify_stream_close )
+
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+	VMDK_TEST_RUN(
+	 "libvmdk_notify_stream_close_failures",
+	 vmdk_test_notify_stream_close_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

@@ -171,9 +171,12 @@ stamp-h[1-9]
 /tests/vmdk_test_tools_info_handle
 /tests/vmdk_test_tools_mount_file_entry
 /tests/vmdk_test_tools_mount_file_system
+/tests/vmdk_test_tools_mount_fuse
 /tests/vmdk_test_tools_mount_handle
 /tests/vmdk_test_tools_output
 /tests/vmdk_test_tools_signal
+/tests/vmdk_test_tools_vmdkinfo
+/tests/vmdk_test_tools_vmdkmount
 
 # Local library dependencies specific files
 /libbfio

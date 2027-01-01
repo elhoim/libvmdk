@@ -31,6 +31,7 @@
 #endif
 
 #include "vmdk_test_libcerror.h"
+#include "vmdk_test_libc.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_unused.h"
 
@@ -618,6 +619,81 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+/* Tests the byte_size_string functions with localeconv failing
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_byte_size_string_locale_failures(
+     void )
+{
+	system_character_t byte_size_string[ 16 ] = { '1', '.', '5', ' ', 'K', 'i', 'B', 0 };
+
+	libcerror_error_t *error = NULL;
+	uint64_t value_64bit     = 0;
+	int result               = 0;
+
+	vmdk_test_localeconv_attempts_before_fail = 0;
+
+	result = byte_size_string_create(
+	          byte_size_string,
+	          16,
+	          1536,
+	          BYTE_SIZE_STRING_UNIT_MEBIBYTE,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	vmdk_test_localeconv_attempts_before_fail = 0;
+
+	result = byte_size_string_convert(
+	          byte_size_string,
+	          8,
+	          &value_64bit,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	VMDK_TEST_ASSERT_EQUAL_UINT64(
+	 "value_64bit",
+	 value_64bit,
+	 (uint64_t) 0 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	vmdk_test_localeconv_attempts_before_fail = -1;
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_VMDK_TEST_LIBC ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -640,6 +716,14 @@ int main(
 	VMDK_TEST_RUN(
 	 "byte_size_string_convert",
 	 vmdk_test_tools_byte_size_string_convert );
+
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+	VMDK_TEST_RUN(
+	 "byte_size_string_locale_failures",
+	 vmdk_test_tools_byte_size_string_locale_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

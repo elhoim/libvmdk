@@ -656,6 +656,115 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvmdk_bit_stream_get_value function with bytes stored front to back
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_bit_stream_get_value_front_to_back(
+     void )
+{
+	/* The values are read from: 0x78dabd596d8fdbb8
+	 */
+	uint8_t number_of_bits[ 5 ]      = { 4, 8, 12, 32, 8 };
+	uint32_t expected_values[ 5 ]    = { 0x7, 0x8d, 0xabd, 0x596d8fdbUL, 0xb8 };
+
+	libcerror_error_t *error         = NULL;
+	libvmdk_bit_stream_t *bit_stream = NULL;
+	uint32_t value_32bit             = 0;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	result = libvmdk_bit_stream_initialize(
+	          &bit_stream,
+	          vmdk_test_bit_stream_data,
+	          16,
+	          0,
+	          LIBVMDK_BIT_STREAM_STORAGE_TYPE_BYTE_FRONT_TO_BACK,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( test_number = 0;
+	     test_number < 5;
+	     test_number++ )
+	{
+		result = libvmdk_bit_stream_get_value(
+		          bit_stream,
+		          number_of_bits[ test_number ],
+		          &value_32bit,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		VMDK_TEST_ASSERT_EQUAL_UINT32(
+		 "value_32bit",
+		 value_32bit,
+		 expected_values[ test_number ] );
+	}
+	/* Test reading a 32-bit value that spans a partially filled bit buffer
+	 */
+	bit_stream->byte_stream_offset = 0;
+	bit_stream->bit_buffer         = 0;
+	bit_stream->bit_buffer_size    = 0;
+
+	result = libvmdk_bit_stream_get_value(
+	          bit_stream,
+	          4,
+	          &value_32bit,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_bit_stream_get_value(
+	          bit_stream,
+	          32,
+	          &value_32bit,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_UINT32(
+	 "value_32bit",
+	 value_32bit,
+	 (uint32_t) 0x8dabd596UL );
+
+	result = libvmdk_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( bit_stream != NULL )
+	{
+		libvmdk_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 /* The main program
@@ -694,6 +803,10 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_bit_stream_get_value",
 	 vmdk_test_bit_stream_get_value );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_bit_stream_get_value_front_to_back",
+	 vmdk_test_bit_stream_get_value_front_to_back );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 

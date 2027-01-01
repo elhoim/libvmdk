@@ -28,6 +28,7 @@
 #endif
 
 #include "vmdk_test_libcerror.h"
+#include "vmdk_test_libc.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_unused.h"
 
@@ -169,6 +170,67 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+/* Tests the vmdktools_signal_attach and vmdktools_signal_detach functions with signal failing
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_signal_failures(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	vmdk_test_signal_attempts_before_fail = 0;
+
+	result = vmdktools_signal_attach(
+	          &vmdk_test_tools_signal_handler_function,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	vmdk_test_signal_attempts_before_fail = 0;
+
+	result = vmdktools_signal_detach(
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	vmdk_test_signal_attempts_before_fail = -1;
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_VMDK_TEST_LIBC ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -206,6 +268,14 @@ int main(
 	VMDK_TEST_RUN(
 	 "vmdktools_signal_detach",
 	 vmdk_test_tools_signal_detach )
+
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+	VMDK_TEST_RUN(
+	 "vmdktools_signal_failures",
+	 vmdk_test_tools_signal_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

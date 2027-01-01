@@ -32,11 +32,14 @@
 
 #include "vmdk_test_libcerror.h"
 #include "vmdk_test_libvmdk.h"
+#include "vmdk_test_libc.h"
+#include "vmdk_test_rwlock.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_memory.h"
 #include "vmdk_test_unused.h"
 
 #include "../vmdktools/mount_file_system.h"
+#include "../vmdktools/vmdktools_libcdata.h"
 
 /* Tests the mount_file_system_initialize function
  * Returns 1 if successful or 0 if not
@@ -1351,6 +1354,260 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_VMDK_TEST_LIBC ) && defined( HAVE_CLOCK_GETTIME )
+
+/* Tests the mount_file_system_initialize function with clock_gettime failing
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_mount_file_system_initialize_clock_failure(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	vmdk_test_clock_gettime_attempts_before_fail = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "file_system",
+	 file_system );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	vmdk_test_clock_gettime_attempts_before_fail = -1;
+
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_VMDK_TEST_LIBC ) && defined( HAVE_CLOCK_GETTIME ) */
+
+/* Tests the mount_file_system functions with the lock functions failing and with a missing handle
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_mount_file_system_lock_failures(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	libvmdk_handle_t *handle         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+	int test_number                  = 0;
+#endif
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_initialize(
+	          &handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+
+	vmdk_test_pthread_rwlock_wrlock_attempts_before_fail = 0;
+
+	result = mount_file_system_append_handle(
+	          file_system,
+	          handle,
+	          &error );
+
+	if( vmdk_test_pthread_rwlock_wrlock_attempts_before_fail != -1 )
+	{
+		vmdk_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_VMDK_TEST_RWLOCK ) */
+
+	result = mount_file_system_append_handle(
+	          file_system,
+	          handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+
+	/* Test signal abort with each of the read locks failing
+	 */
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		vmdk_test_pthread_rwlock_rdlock_attempts_before_fail = test_number;
+
+		result = mount_file_system_signal_abort(
+		          file_system,
+		          &error );
+
+		if( vmdk_test_pthread_rwlock_rdlock_attempts_before_fail != -1 )
+		{
+			vmdk_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			break;
+		}
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	VMDK_TEST_ASSERT_LESS_THAN_INT(
+	 "test_number",
+	 test_number,
+	 8 );
+
+#endif /* defined( HAVE_VMDK_TEST_RWLOCK ) */
+
+	/* A missing handle fails to signal abort
+	 */
+	result = libcdata_array_set_entry_by_index(
+	          file_system->handles_array,
+	          0,
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_handle_free(
+	          &handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+
+	vmdk_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	if( vmdk_test_pthread_rwlock_destroy_attempts_before_fail != -1 )
+	{
+		vmdk_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#else
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_VMDK_TEST_RWLOCK ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	if( handle != NULL )
+	{
+		libvmdk_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1389,6 +1646,18 @@ int main(
 	VMDK_TEST_RUN(
 	 "mount_file_system_handles",
 	 vmdk_test_tools_mount_file_system_handles );
+
+#if defined( HAVE_VMDK_TEST_LIBC ) && defined( HAVE_CLOCK_GETTIME )
+
+	VMDK_TEST_RUN(
+	 "mount_file_system_initialize_clock_failure",
+	 vmdk_test_tools_mount_file_system_initialize_clock_failure );
+
+#endif
+
+	VMDK_TEST_RUN(
+	 "mount_file_system_lock_failures",
+	 vmdk_test_tools_mount_file_system_lock_failures );
 
 	return( EXIT_SUCCESS );
 

@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <narrow_string.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -31,6 +32,7 @@
 #include "vmdk_test_libvmdk.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_memory.h"
+#include "vmdk_test_rwlock.h"
 #include "vmdk_test_unused.h"
 
 #include "../libvmdk/libvmdk_extent_descriptor.h"
@@ -884,6 +886,275 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) && defined( HAVE_VMDK_TEST_RWLOCK )
+
+/* The number of functions called by vmdk_test_extent_descriptor_call_function
+ */
+#define VMDK_TEST_EXTENT_DESCRIPTOR_NUMBER_OF_FUNCTIONS	6
+
+/* Calls an extent descriptor function that uses the read/write lock
+ * Returns the return value of the function
+ */
+int vmdk_test_extent_descriptor_call_function(
+     libvmdk_extent_descriptor_t *extent_descriptor,
+     int function_index,
+     libcerror_error_t **error )
+{
+	uint8_t utf8_string[ 64 ];
+	uint16_t utf16_string[ 64 ];
+
+	size64_t size      = 0;
+	size_t string_size = 0;
+	off64_t offset     = 0;
+	int type           = 0;
+	int result         = 0;
+
+	switch( function_index )
+	{
+		case 0:
+			result = libvmdk_extent_descriptor_get_type(
+			          extent_descriptor,
+			          &type,
+			          error );
+			break;
+
+		case 1:
+			result = libvmdk_extent_descriptor_get_range(
+			          extent_descriptor,
+			          &offset,
+			          &size,
+			          error );
+			break;
+
+		case 2:
+			result = libvmdk_extent_descriptor_get_utf8_filename_size(
+			          extent_descriptor,
+			          &string_size,
+			          error );
+			break;
+
+		case 3:
+			result = libvmdk_extent_descriptor_get_utf8_filename(
+			          extent_descriptor,
+			          utf8_string,
+			          64,
+			          error );
+			break;
+
+		case 4:
+			result = libvmdk_extent_descriptor_get_utf16_filename_size(
+			          extent_descriptor,
+			          &string_size,
+			          error );
+			break;
+
+		case 5:
+			result = libvmdk_extent_descriptor_get_utf16_filename(
+			          extent_descriptor,
+			          utf16_string,
+			          64,
+			          error );
+			break;
+
+		default:
+			result = -1;
+			break;
+	}
+	return( result );
+}
+
+/* Tests the extent descriptor functions with read/write lock functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_extent_descriptor_read_write_lock_failures(
+     void )
+{
+	const char *extent_line                        = "RW 8 FLAT \"flat.vmdk\" 0";
+	libcerror_error_t *error                       = NULL;
+	libvmdk_extent_descriptor_t *extent_descriptor = NULL;
+	libvmdk_extent_values_t *extent_values         = NULL;
+	int *attempts_before_fail                      = NULL;
+	int function_index                             = 0;
+	int lock_function_index                        = 0;
+	int result                                     = 0;
+
+	result = libvmdk_extent_values_initialize(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_values_read(
+	          extent_values,
+	          extent_line,
+	          narrow_string_length(
+	           extent_line ) + 1,
+	          0,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test libvmdk_extent_descriptor_initialize with pthread_rwlock_init failing
+	 */
+	vmdk_test_pthread_rwlock_init_attempts_before_fail = 0;
+
+	result = libvmdk_extent_descriptor_initialize(
+	          &extent_descriptor,
+	          extent_values,
+	          &error );
+
+	if( vmdk_test_pthread_rwlock_init_attempts_before_fail != -1 )
+	{
+		vmdk_test_pthread_rwlock_init_attempts_before_fail = -1;
+
+		libvmdk_extent_descriptor_free(
+		 &extent_descriptor,
+		 NULL );
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "extent_descriptor",
+		 extent_descriptor );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libvmdk_extent_descriptor_initialize(
+	          &extent_descriptor,
+	          extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test the functions with grabbing and releasing of the lock failing
+	 */
+	for( function_index = 0;
+	     function_index < VMDK_TEST_EXTENT_DESCRIPTOR_NUMBER_OF_FUNCTIONS;
+	     function_index++ )
+	{
+		for( lock_function_index = 0;
+		     lock_function_index < 2;
+		     lock_function_index++ )
+		{
+			if( lock_function_index == 0 )
+			{
+				attempts_before_fail = &vmdk_test_pthread_rwlock_rdlock_attempts_before_fail;
+			}
+			else
+			{
+				attempts_before_fail = &vmdk_test_pthread_rwlock_unlock_attempts_before_fail;
+			}
+			*attempts_before_fail = 0;
+
+			result = vmdk_test_extent_descriptor_call_function(
+			          extent_descriptor,
+			          function_index,
+			          &error );
+
+			if( *attempts_before_fail != -1 )
+			{
+				*attempts_before_fail = -1;
+
+				VMDK_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			else
+			{
+				VMDK_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				VMDK_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+		}
+	}
+	/* Test libvmdk_extent_descriptor_free with pthread_rwlock_destroy failing
+	 */
+	vmdk_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = libvmdk_extent_descriptor_free(
+	          &extent_descriptor,
+	          &error );
+
+	if( vmdk_test_pthread_rwlock_destroy_attempts_before_fail != -1 )
+	{
+		vmdk_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "extent_descriptor",
+		 extent_descriptor );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libvmdk_extent_values_free(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extent_descriptor != NULL )
+	{
+		libvmdk_extent_descriptor_free(
+		 &extent_descriptor,
+		 NULL );
+	}
+	if( extent_values != NULL )
+	{
+		libvmdk_extent_values_free(
+		 &extent_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) && defined( HAVE_VMDK_TEST_RWLOCK ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -919,6 +1190,14 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_extent_descriptor_free",
 	 vmdk_test_extent_descriptor_free );
+
+#if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) && defined( HAVE_VMDK_TEST_RWLOCK )
+
+	VMDK_TEST_RUN(
+	 "libvmdk_extent_descriptor_read_write_lock_failures",
+	 vmdk_test_extent_descriptor_read_write_lock_failures );
+
+#endif
 
 #if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT )
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )

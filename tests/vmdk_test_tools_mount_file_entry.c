@@ -43,6 +43,7 @@
 
 #include "../vmdktools/mount_file_entry.h"
 #include "../vmdktools/mount_file_system.h"
+#include "../vmdktools/vmdktools_libcdata.h"
 
 #if !defined( S_IFDIR )
 #define S_IFDIR 0x4000
@@ -1608,6 +1609,238 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry_get_number_of_sub_file_entries function with a number of handles out of bounds
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_mount_file_entry_number_of_handles_out_of_bounds(
+     void )
+{
+	libcdata_array_t *handles_array    = NULL;
+	libcerror_error_t *error           = NULL;
+	mount_file_entry_t *file_entry     = NULL;
+	mount_file_entry_t *sub_file_entry = NULL;
+	mount_file_system_t *file_system   = NULL;
+	int handle_index                   = 0;
+	int number_of_sub_file_entries     = 0;
+	int result                         = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The maximum number of handles is 999, the values are never dereferenced or freed
+	 */
+	for( handle_index = 0;
+	     handle_index < 1000;
+	     handle_index++ )
+	{
+		result = mount_file_system_append_handle(
+		          file_system,
+		          (libvmdk_handle_t *) file_system,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with the number of handles failing to be retrieved
+	 */
+	handles_array              = file_system->handles_array;
+	file_system->handles_array = NULL;
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	file_system->handles_array = handles_array;
+	handles_array              = NULL;
+
+	/* Test a handle that is missing from the handles array
+	 */
+	result = libcdata_array_empty(
+	          file_system->handles_array,
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_append_entry(
+	          file_system->handles_array,
+	          &handle_index,
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Without path prefix the path of the sub file entry cannot be determined
+	 */
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/vmdk" ),
+	          6,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* With path prefix the missing handle is detected
+	 */
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		if( handles_array != NULL )
+		{
+			file_system->handles_array = handles_array;
+		}
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1634,6 +1867,10 @@ int main(
 	VMDK_TEST_RUN(
 	 "mount_file_entry_getters_and_read",
 	 vmdk_test_tools_mount_file_entry_getters_and_read );
+
+	VMDK_TEST_RUN(
+	 "mount_file_entry_number_of_handles_out_of_bounds",
+	 vmdk_test_tools_mount_file_entry_number_of_handles_out_of_bounds );
 
 	return( EXIT_SUCCESS );
 

@@ -3288,6 +3288,553 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvmdk_deflate_calculate_adler32 function with values that need an additional modulo step
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_deflate_calculate_adler32_modulo(
+     void )
+{
+	uint8_t data[ 5552 ];
+
+	size_t data_sizes[ 4 ]         = { 5552, 5552, 5551, 5551 };
+	uint32_t initial_values[ 4 ]   = { 25703, 0, 25958, 0 };
+	uint32_t expected_values[ 4 ]  = { 0xd54d0001UL, 0xdbdf9b8bUL, 0x6fe70001UL, 0x40549a8cUL };
+
+	libcerror_error_t *error       = NULL;
+	uint32_t checksum              = 0;
+	int result                     = 0;
+	int test_number                = 0;
+
+	memory_set(
+	 data,
+	 0xff,
+	 5552 );
+
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		result = libvmdk_deflate_calculate_adler32(
+		          &checksum,
+		          data,
+		          data_sizes[ test_number ],
+		          initial_values[ test_number ],
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		VMDK_TEST_ASSERT_EQUAL_UINT32(
+		 "checksum",
+		 checksum,
+		 expected_values[ test_number ] );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+/* Tests the libvmdk_deflate_decompress function with damaged and cut data
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_deflate_decompress_damaged_data(
+     void )
+{
+	/* Dynamic Huffman block headers, which are damaged or cut
+	 */
+	uint8_t header_data[ 7 ][ 6 ] = {
+		/* Number of distance codes of 31 */
+		{ 0xc0, 0x03, 0x00, 0x00, 0x00, 0x00 },
+		/* Repeat of the previous code size without a previous code size */
+		{ 0x00, 0x40, 0x80, 0x04, 0x00, 0x00 },
+		/* Repeat that exceeds the number of code sizes */
+		{ 0x00, 0x00, 0x90, 0xfc, 0xff, 0x03 },
+		/* Without an end-of-block code */
+		{ 0x00, 0x00, 0x90, 0xfc, 0x6f, 0x03 },
+		/* Cut before the repeat count of code 16, 17 and 18 */
+		{ 0x00, 0x40, 0x80, 0x80, 0x00, 0x00 },
+		{ 0x00, 0x00, 0x82, 0x80, 0x00, 0x00 },
+		{ 0x00, 0x00, 0x90, 0x80, 0x00, 0x00 }
+	};
+	size_t header_data_sizes[ 7 ] = { 4, 4, 6, 6, 4, 4, 4 };
+
+	/* Fixed Huffman blocks with: a distance before the start of the data,
+	 * a size that exceeds the uncompressed data size and the invalid code value 286
+	 */
+	uint8_t block_data[ 3 ][ 4 ]  = {
+		{ 0x03, 0x02, 0x00, 0x00 },
+		{ 0x4b, 0x04, 0x02, 0x00 },
+		{ 0x1b, 0x03, 0x00, 0x00 }
+	};
+	size_t block_data_sizes[ 3 ]  = { 3, 4, 3 };
+
+	uint8_t uncompressed_data[ 8192 ];
+
+	libcerror_error_t *error               = NULL;
+	libvmdk_bit_stream_t *bit_stream       = NULL;
+	libvmdk_huffman_tree_t *distances_tree = NULL;
+	libvmdk_huffman_tree_t *literals_tree  = NULL;
+	size_t compressed_data_size            = 0;
+	size_t uncompressed_data_size          = 0;
+	uint8_t block_type                     = 0;
+	uint8_t last_block_flag                = 0;
+	int result                             = 0;
+	int test_number                        = 0;
+
+	for( test_number = 0;
+	     test_number < 7;
+	     test_number++ )
+	{
+		result = libvmdk_bit_stream_initialize(
+		          &bit_stream,
+		          header_data[ test_number ],
+		          header_data_sizes[ test_number ],
+		          0,
+		          LIBVMDK_BIT_STREAM_STORAGE_TYPE_BYTE_BACK_TO_FRONT,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvmdk_huffman_tree_initialize(
+		          &literals_tree,
+		          288,
+		          15,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvmdk_huffman_tree_initialize(
+		          &distances_tree,
+		          30,
+		          15,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvmdk_deflate_build_dynamic_huffman_trees(
+		          bit_stream,
+		          literals_tree,
+		          distances_tree,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libvmdk_huffman_tree_free(
+		          &distances_tree,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvmdk_huffman_tree_free(
+		          &literals_tree,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvmdk_bit_stream_free(
+		          &bit_stream,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		uncompressed_data_size = ( test_number == 1 ) ? 2 : 8192;
+
+		result = libvmdk_deflate_decompress(
+		          block_data[ test_number ],
+		          block_data_sizes[ test_number ],
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test libvmdk_deflate_read_block_header with missing arguments and without data
+	 */
+	result = libvmdk_bit_stream_initialize(
+	          &bit_stream,
+	          header_data[ 0 ],
+	          header_data_sizes[ 0 ],
+	          header_data_sizes[ 0 ],
+	          LIBVMDK_BIT_STREAM_STORAGE_TYPE_BYTE_BACK_TO_FRONT,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		result = libvmdk_deflate_read_block_header(
+		          bit_stream,
+		          ( test_number == 0 ) ? NULL : &block_type,
+		          ( test_number == 1 ) ? NULL : &last_block_flag,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libvmdk_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test the compressed data cut at every size
+	 */
+	for( compressed_data_size = 1;
+	     compressed_data_size < 2620;
+	     compressed_data_size++ )
+	{
+		uncompressed_data_size = 8192;
+
+		result = libvmdk_deflate_decompress(
+		          &( vmdk_test_deflate_compressed_data[ 2 ] ),
+		          compressed_data_size,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( distances_tree != NULL )
+	{
+		libvmdk_huffman_tree_free(
+		 &distances_tree,
+		 NULL );
+	}
+	if( literals_tree != NULL )
+	{
+		libvmdk_huffman_tree_free(
+		 &literals_tree,
+		 NULL );
+	}
+	if( bit_stream != NULL )
+	{
+		libvmdk_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libvmdk_deflate functions with values at the limits
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_deflate_limits(
+     void )
+{
+	uint8_t data[ 5552 ];
+
+	/* A dynamic Huffman block header with 3 distance codes of 1 bit, which is over-subscribed
+	 */
+	uint8_t distances_data[ 12 ]   = { 0x40, 0x38, 0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0xe4, 0x6f, 0xfd, 0x0f };
+
+	/* A zlib header with a preset dictionary identifier and without data
+	 */
+	uint8_t dictionary_data[ 4 ]   = { 0x78, 0x20, 0x00, 0x00 };
+
+	/* A final stored block of 4 bytes
+	 */
+	uint8_t stored_data[ 9 ]       = { 0x01, 0x04, 0x00, 0xfb, 0xff, 'a', 'b', 'c', 'd' };
+
+	size_t data_sizes[ 2 ]         = { 16, 5552 };
+
+	libcerror_error_t *error               = NULL;
+	libvmdk_bit_stream_t *bit_stream       = NULL;
+	libvmdk_huffman_tree_t *distances_tree = NULL;
+	libvmdk_huffman_tree_t *literals_tree  = NULL;
+	size_t data_offset                     = 0;
+	size_t uncompressed_data_size          = 0;
+	uint32_t checksum                      = 0;
+	int result                             = 0;
+	int test_number                        = 0;
+
+	memory_set(
+	 data,
+	 0,
+	 5552 );
+
+	/* The upper word of the initial value is 65521, which is 0 modulo 65521
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		result = libvmdk_deflate_calculate_adler32(
+		          &checksum,
+		          data,
+		          data_sizes[ test_number ],
+		          0xfff10000UL,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		VMDK_TEST_ASSERT_EQUAL_UINT32(
+		 "checksum",
+		 checksum,
+		 (uint32_t) 0 );
+	}
+	result = libvmdk_deflate_read_data_header(
+	          dictionary_data,
+	          4,
+	          &data_offset,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_bit_stream_initialize(
+	          &bit_stream,
+	          distances_data,
+	          12,
+	          0,
+	          LIBVMDK_BIT_STREAM_STORAGE_TYPE_BYTE_BACK_TO_FRONT,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_huffman_tree_initialize(
+	          &literals_tree,
+	          288,
+	          15,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_huffman_tree_initialize(
+	          &distances_tree,
+	          30,
+	          15,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_deflate_build_dynamic_huffman_trees(
+	          bit_stream,
+	          literals_tree,
+	          distances_tree,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_huffman_tree_free(
+	          &distances_tree,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_huffman_tree_free(
+	          &literals_tree,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_bit_stream_free(
+	          &bit_stream,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VMDK_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	/* Test a stored block with memcpy failing
+	 */
+	uncompressed_data_size = 5552;
+
+	vmdk_test_memcpy_attempts_before_fail = 0;
+
+	result = libvmdk_deflate_decompress(
+	          stored_data,
+	          9,
+	          data,
+	          &uncompressed_data_size,
+	          &error );
+
+	if( vmdk_test_memcpy_attempts_before_fail != -1 )
+	{
+		vmdk_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+	uncompressed_data_size = 5552;
+
+	result = libvmdk_deflate_decompress(
+	          stored_data,
+	          9,
+	          data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "uncompressed_data_size",
+	 uncompressed_data_size,
+	 (size_t) 4 );
+
+	result = memory_compare(
+	          data,
+	          "abcd",
+	          4 );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( distances_tree != NULL )
+	{
+		libvmdk_huffman_tree_free(
+		 &distances_tree,
+		 NULL );
+	}
+	if( literals_tree != NULL )
+	{
+		libvmdk_huffman_tree_free(
+		 &literals_tree,
+		 NULL );
+	}
+	if( bit_stream != NULL )
+	{
+		libvmdk_bit_stream_free(
+		 &bit_stream,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 /* The main program
@@ -3350,6 +3897,18 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_deflate_decompress_variants",
 	 vmdk_test_deflate_decompress_variants );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_deflate_calculate_adler32_modulo",
+	 vmdk_test_deflate_calculate_adler32_modulo );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_deflate_decompress_damaged_data",
+	 vmdk_test_deflate_decompress_damaged_data );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_deflate_limits",
+	 vmdk_test_deflate_limits );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
