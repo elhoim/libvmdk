@@ -3258,6 +3258,575 @@ on_error:
 	return( 0 );
 }
 
+/* Tests memory error and edge cases in libvmdk_extent_table
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_extent_table_memory_and_edge_cases(
+     void )
+{
+	char narrow_path[ 4 ];
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	wchar_t wide_path[ 4 ];
+	wchar_t *out_wide_path               = NULL;
+#endif
+	char *out_narrow_path                = NULL;
+	libcerror_error_t *error             = NULL;
+	libvmdk_extent_table_t *extent_table = NULL;
+	libvmdk_extent_values_t *extent_vals = NULL;
+	libvmdk_io_handle_t *io_handle       = NULL;
+	size_t path_size                     = 0;
+	int result                           = 0;
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+	int test_number                      = 0;
+#endif
+
+	result = libvmdk_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_initialize(
+	          &extent_table,
+	          io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test get_data_files_path(_size) when not set
+	 */
+	result = libvmdk_extent_table_get_data_files_path_size(
+	          extent_table,
+	          &path_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libvmdk_extent_table_get_data_files_path(
+	          extent_table,
+	          narrow_path,
+	          4,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	result = libvmdk_extent_table_get_data_files_path_size_wide(
+	          extent_table,
+	          &path_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libvmdk_extent_table_get_data_files_path_wide(
+	          extent_table,
+	          wide_path,
+	          4,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	/* Test get_data_files_path with buffer too small
+	 */
+	result = libvmdk_extent_table_set_data_files_path(
+	          extent_table,
+	          "long_path_name",
+	          14,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_get_data_files_path(
+	          extent_table,
+	          narrow_path,
+	          4,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	result = libvmdk_extent_table_get_data_files_path_wide(
+	          extent_table,
+	          wide_path,
+	          4,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	/* Test get_extent_data_file_path(_wide) with extent_values lacking filename
+	 */
+	result = libvmdk_extent_values_initialize(
+	          &extent_vals,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_get_extent_data_file_path(
+	          extent_table,
+	          extent_vals,
+	          &out_narrow_path,
+	          &path_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	result = libvmdk_extent_table_get_extent_data_file_path_wide(
+	          extent_table,
+	          extent_vals,
+	          &out_wide_path,
+	          &path_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	result = libvmdk_extent_values_set_filename(
+	          extent_vals,
+	          "dir/ext.vmdk",
+	          12,
+	          0,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+
+	/* Test malloc failures in set_data_files_path(_wide), get_extent_data_file_path(_wide), initialize_extents
+	 */
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_set_data_files_path(
+		          extent_table,
+		          "data_dir",
+		          8,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#if defined( OPTIMIZATION_DISABLED )
+	vmdk_test_memcpy_attempts_before_fail = 0;
+
+	result = libvmdk_extent_table_set_data_files_path(
+	          extent_table,
+	          "data_dir",
+	          8,
+	          &error );
+
+	if( vmdk_test_memcpy_attempts_before_fail != -1 )
+	{
+		vmdk_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_set_data_files_path_wide(
+		          extent_table,
+		          L"data_dir",
+		          8,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	/* Test get_extent_data_file_path(_wide) with data_files_path set and malloc failing
+	 */
+	result = libvmdk_extent_table_set_data_files_path(
+	          extent_table,
+	          "data_dir",
+	          8,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		out_narrow_path = NULL;
+		path_size       = 0;
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_get_extent_data_file_path(
+		          extent_table,
+		          extent_vals,
+		          &out_narrow_path,
+		          &path_size,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			if( out_narrow_path != NULL )
+			{
+				memory_free(
+				 out_narrow_path );
+
+				out_narrow_path = NULL;
+			}
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		out_wide_path = NULL;
+		path_size     = 0;
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_get_extent_data_file_path_wide(
+		          extent_table,
+		          extent_vals,
+		          &out_wide_path,
+		          &path_size,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			if( out_wide_path != NULL )
+			{
+				memory_free(
+				 out_wide_path );
+
+				out_wide_path = NULL;
+			}
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	/* Test get_extent_data_file_path(_wide) WITHOUT data_files_path set and malloc failing
+	 */
+	libvmdk_extent_table_clear(
+	 extent_table,
+	 NULL );
+
+	for( test_number = 0;
+	     test_number < 6;
+	     test_number++ )
+	{
+		out_narrow_path = NULL;
+		path_size       = 0;
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_get_extent_data_file_path(
+		          extent_table,
+		          extent_vals,
+		          &out_narrow_path,
+		          &path_size,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			if( out_narrow_path != NULL )
+			{
+				memory_free(
+				 out_narrow_path );
+
+				out_narrow_path = NULL;
+			}
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	for( test_number = 0;
+	     test_number < 6;
+	     test_number++ )
+	{
+		out_wide_path = NULL;
+		path_size     = 0;
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_get_extent_data_file_path_wide(
+		          extent_table,
+		          extent_vals,
+		          &out_wide_path,
+		          &path_size,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			if( out_wide_path != NULL )
+			{
+				memory_free(
+				 out_wide_path );
+
+				out_wide_path = NULL;
+			}
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	/* Test initialize_extents with malloc failing for flat and sparse
+	 */
+	for( test_number = 0;
+	     test_number < 6;
+	     test_number++ )
+	{
+		libvmdk_extent_table_clear(
+		 extent_table,
+		 NULL );
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_initialize_extents(
+		          extent_table,
+		          2,
+		          LIBVMDK_DISK_TYPE_FLAT_2GB_EXTENT,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		libvmdk_extent_table_clear(
+		 extent_table,
+		 NULL );
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_initialize_extents(
+		          extent_table,
+		          2,
+		          LIBVMDK_DISK_TYPE_MONOLITHIC_SPARSE,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
+
+	libvmdk_extent_values_free(
+	 &extent_vals,
+	 NULL );
+	libvmdk_extent_table_free(
+	 &extent_table,
+	 NULL );
+	libvmdk_io_handle_free(
+	 &io_handle,
+	 NULL );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( out_narrow_path != NULL )
+	{
+		memory_free(
+		 out_narrow_path );
+	}
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	if( out_wide_path != NULL )
+	{
+		memory_free(
+		 out_wide_path );
+	}
+#endif
+	if( extent_vals != NULL )
+	{
+		libvmdk_extent_values_free(
+		 &extent_vals,
+		 NULL );
+	}
+	if( extent_table != NULL )
+	{
+		libvmdk_extent_table_free(
+		 &extent_table,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libvmdk_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 /* The main program
@@ -3332,6 +3901,10 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_extent_table_extents",
 	 vmdk_test_extent_table_extents );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_extent_table_memory_and_edge_cases",
+	 vmdk_test_extent_table_memory_and_edge_cases );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 

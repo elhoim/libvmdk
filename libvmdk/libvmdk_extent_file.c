@@ -1134,6 +1134,17 @@ int libvmdk_extent_file_read_file_header_data(
 
 		return( -1 );
 	}
+	if( extent_file->maximum_data_size > ( (uint64_t) INT64_MAX / 512 ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+		 "%s: invalid maximum data number of sectors value out of bounds.",
+		 function );
+
+		return( -1 );
+	}
 	/* Change all sector values to byte values
 	 */
 	extent_file->maximum_data_size *= 512;
@@ -1166,6 +1177,17 @@ int libvmdk_extent_file_read_file_header_data(
 	}
 	else if( extent_file->file_type == LIBVMDK_FILE_TYPE_VMDK_SPARSE_DATA )
 	{
+		if( extent_file->grain_size > ( (size64_t) INT64_MAX / extent_file->number_of_grain_table_entries ) )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid grain table size value out of bounds.",
+			 function );
+
+			return( -1 );
+		}
 		grain_table_size = (size64_t) extent_file->number_of_grain_table_entries * extent_file->grain_size;
 
 		if( grain_table_size == 0 )
@@ -1192,6 +1214,17 @@ int libvmdk_extent_file_read_file_header_data(
 			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
 			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
 			 "%s: invalid descriptor offset value out of bounds.",
+			 function );
+
+			return( -1 );
+		}
+		if( extent_file->descriptor_size > ( (size64_t) SSIZE_MAX / 512 ) )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_EXCEEDS_MAXIMUM,
+			 "%s: invalid descriptor size value exceeds maximum.",
 			 function );
 
 			return( -1 );
@@ -1751,7 +1784,7 @@ int libvmdk_extent_file_read_grain_directory(
 			 file_io_pool_entry );
 
 			libcnotify_printf(
-			 "%s: grain directory entry: %05" PRIu32 " range flags\t\t: 0x%08" PRIx64 "\n",
+			 "%s: grain directory entry: %05" PRIu32 " range flags\t\t: 0x%08" PRIx32 "\n",
 			 function,
 			 grain_directory_entry_index,
 			 range_flags );
@@ -2030,7 +2063,7 @@ int libvmdk_extent_file_read_backup_grain_directory(
 			 file_io_pool_entry );
 
 			libcnotify_printf(
-			 "%s: grain directory entry: %05" PRIu32 " range flags\t\t: 0x%08" PRIx64 "\n",
+			 "%s: grain directory entry: %05" PRIu32 " range flags\t\t: 0x%08" PRIx32 "\n",
 			 function,
 			 grain_directory_entry_index,
 			 range_flags );
@@ -2058,7 +2091,7 @@ int libvmdk_extent_file_read_backup_grain_directory(
 			 error,
 			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
 			 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
-			 "%s: unable to retrieve element: %d from chunk groups list.",
+			 "%s: unable to retrieve element: %" PRIu32 " from chunk groups list.",
 			 function,
 			 grain_directory_entry_index );
 

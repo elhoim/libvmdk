@@ -183,8 +183,9 @@ int libvmdk_extent_table_clear(
      libvmdk_extent_table_t *extent_table,
      libcerror_error_t **error )
 {
-	static char *function = "libvmdk_extent_table_clear";
-	int result            = 1;
+	libvmdk_io_handle_t *io_handle = NULL;
+	static char *function          = "libvmdk_extent_table_clear";
+	int result                     = 1;
 
 	if( extent_table == NULL )
 	{
@@ -253,6 +254,8 @@ int libvmdk_extent_table_clear(
 			result = -1;
 		}
 	}
+	io_handle = extent_table->io_handle;
+
 	if( memory_set(
 	     extent_table,
 	     0,
@@ -262,11 +265,13 @@ int libvmdk_extent_table_clear(
 		 error,
 		 LIBCERROR_ERROR_DOMAIN_MEMORY,
 		 LIBCERROR_MEMORY_ERROR_SET_FAILED,
-		 "%s: unable to extent table.",
+		 "%s: unable to clear extent table.",
 		 function );
 
 		result = -1;
 	}
+	extent_table->io_handle = io_handle;
+
 	return( result );
 }
 

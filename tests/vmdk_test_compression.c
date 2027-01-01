@@ -690,12 +690,10 @@ uint8_t vmdk_test_compression_uncompressed_data1[ 7640 ] = {
 int vmdk_test_decompress_data(
      void )
 {
+	uint8_t invalid_compressed_data[ 8 ] = { 0x78, 0x9c, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 	uint8_t uncompressed_data[ 8192 ];
 
 	libcerror_error_t *error      = NULL;
-/* TODO fix tests
-	size_t maximum_data_size      = 0;
-*/
 	size_t uncompressed_data_size = 0;
 	int result                    = 0;
 
@@ -857,6 +855,79 @@ int vmdk_test_decompress_data(
 	libcerror_error_free(
 	 &error );
 */
+
+	/* Test unsupported compression method
+	 */
+	uncompressed_data_size = 8192;
+
+	result = libvmdk_decompress_data(
+	          vmdk_test_compression_deflate_compressed_data1,
+	          2627,
+	          (uint16_t) 99,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test invalid compressed data (Z_DATA_ERROR / inflate error)
+	 */
+	uncompressed_data_size = 8192;
+
+	result = libvmdk_decompress_data(
+	          invalid_compressed_data,
+	          8,
+	          LIBVMDK_COMPRESSION_METHOD_DEFLATE,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test target buffer too small (Z_BUF_ERROR returns 0 under zlib, -1 under internal deflate)
+	 */
+	uncompressed_data_size = 16;
+
+	result = libvmdk_decompress_data(
+	          vmdk_test_compression_deflate_compressed_data1,
+	          2627,
+	          LIBVMDK_COMPRESSION_METHOD_DEFLATE,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+#if ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_UNCOMPRESS ) ) || defined( ZLIB_DLL )
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+#else
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+#endif
 
 	return( 1 );
 

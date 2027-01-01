@@ -324,7 +324,7 @@ int libvmdk_grain_group_fill(
 			 file_io_pool_entry );
 
 			libcnotify_printf(
-			 "%s: grain table entry: %03" PRIu32 " range flags\t\t: 0x%08" PRIx64 "\n",
+			 "%s: grain table entry: %03" PRIu32 " range flags\t\t: 0x%08" PRIx32 "\n",
 			 function,
 			 grain_group_entry_index,
 			 range_flags );

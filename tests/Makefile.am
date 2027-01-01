@@ -38,6 +38,7 @@ check_SCRIPTS = \
 check_PROGRAMS = \
 	vmdk_test_bit_stream \
 	vmdk_test_compression \
+	vmdk_test_debug \
 	vmdk_test_deflate \
 	vmdk_test_descriptor_file \
 	vmdk_test_error \
@@ -54,7 +55,12 @@ check_PROGRAMS = \
 	vmdk_test_notify \
 	vmdk_test_support \
 	vmdk_test_system_string \
+	vmdk_test_tools_byte_size_string \
+	vmdk_test_tools_getopt \
 	vmdk_test_tools_info_handle \
+	vmdk_test_tools_mount_file_entry \
+	vmdk_test_tools_mount_file_system \
+	vmdk_test_tools_mount_handle \
 	vmdk_test_tools_output \
 	vmdk_test_tools_signal
 
@@ -82,12 +88,40 @@ vmdk_test_compression_LDADD = \
 	../libvmdk/libvmdk.la \
 	@LIBCERROR_LIBADD@
 
+vmdk_test_debug_SOURCES = \
+	vmdk_test_debug.c \
+	vmdk_test_functions.c vmdk_test_functions.h \
+	vmdk_test_libbfio.h \
+	vmdk_test_libcerror.h \
+	vmdk_test_libclocale.h \
+	vmdk_test_libcnotify.h \
+	vmdk_test_libuna.h \
+	vmdk_test_libvmdk.h \
+	vmdk_test_macros.h \
+	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_unused.h
+
+vmdk_test_debug_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCTHREADS_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@
+
 vmdk_test_deflate_SOURCES = \
 	vmdk_test_deflate.c \
 	vmdk_test_libcerror.h \
 	vmdk_test_libcnotify.h \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
+	vmdk_test_memory.c vmdk_test_memory.h \
 	vmdk_test_unused.h
 
 vmdk_test_deflate_LDADD = \
@@ -377,6 +411,29 @@ vmdk_test_system_string_LDADD = \
 	../libvmdk/libvmdk.la \
 	@LIBCERROR_LIBADD@
 
+vmdk_test_tools_byte_size_string_SOURCES = \
+	../vmdktools/byte_size_string.c ../vmdktools/byte_size_string.h \
+	vmdk_test_libcerror.h \
+	vmdk_test_macros.h \
+	vmdk_test_tools_byte_size_string.c \
+	vmdk_test_unused.h
+
+vmdk_test_tools_byte_size_string_LDADD = \
+	@LIBCLOCALE_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCERROR_LIBADD@
+
+vmdk_test_tools_getopt_SOURCES = \
+	../vmdktools/vmdktools_getopt.c ../vmdktools/vmdktools_getopt.h \
+	vmdk_test_macros.h \
+	vmdk_test_tools_getopt.c \
+	vmdk_test_unused.h
+
+vmdk_test_tools_getopt_LDADD = \
+	@LIBCNOTIFY_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCERROR_LIBADD@
+
 vmdk_test_tools_info_handle_SOURCES = \
 	../vmdktools/byte_size_string.c ../vmdktools/byte_size_string.h \
 	../vmdktools/info_handle.c ../vmdktools/info_handle.h \
@@ -388,6 +445,56 @@ vmdk_test_tools_info_handle_SOURCES = \
 
 vmdk_test_tools_info_handle_LDADD = \
 	@LIBCLOCALE_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCERROR_LIBADD@
+
+vmdk_test_tools_mount_file_entry_SOURCES = \
+	../vmdktools/mount_file_entry.c ../vmdktools/mount_file_entry.h \
+	../vmdktools/mount_file_system.c ../vmdktools/mount_file_system.h \
+	vmdk_test_libcerror.h \
+	vmdk_test_libvmdk.h \
+	vmdk_test_macros.h \
+	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_tools_mount_file_entry.c \
+	vmdk_test_unused.h
+
+vmdk_test_tools_mount_file_entry_LDADD = \
+	@LIBCDATA_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCERROR_LIBADD@
+
+vmdk_test_tools_mount_file_system_SOURCES = \
+	../vmdktools/mount_file_system.c ../vmdktools/mount_file_system.h \
+	vmdk_test_libcerror.h \
+	vmdk_test_libvmdk.h \
+	vmdk_test_macros.h \
+	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_tools_mount_file_system.c \
+	vmdk_test_unused.h
+
+vmdk_test_tools_mount_file_system_LDADD = \
+	@LIBCDATA_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCERROR_LIBADD@
+
+vmdk_test_tools_mount_handle_SOURCES = \
+	../vmdktools/mount_file_entry.c ../vmdktools/mount_file_entry.h \
+	../vmdktools/mount_file_system.c ../vmdktools/mount_file_system.h \
+	../vmdktools/mount_handle.c ../vmdktools/mount_handle.h \
+	vmdk_test_libcerror.h \
+	vmdk_test_libvmdk.h \
+	vmdk_test_macros.h \
+	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_tools_mount_handle.c \
+	vmdk_test_unused.h
+
+vmdk_test_tools_mount_handle_LDADD = \
+	@LIBCPATH_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
 	../libvmdk/libvmdk.la \
 	@LIBCERROR_LIBADD@
 

@@ -32,6 +32,7 @@
 #include "vmdk_test_libcnotify.h"
 #include "vmdk_test_libvmdk.h"
 #include "vmdk_test_macros.h"
+#include "vmdk_test_memory.h"
 #include "vmdk_test_unused.h"
 
 #include "../libvmdk/libvmdk_bit_stream.h"
@@ -931,8 +932,12 @@ int vmdk_test_deflate_build_dynamic_huffman_trees(
 	     test_number < number_of_memset_fail_tests;
 	     test_number++ )
 	{
-		/* Test libvmdk_write_io_handle_initialize with memset failing
+		/* Test libvmdk_deflate_build_dynamic_huffman_trees with memset failing
 		 */
+		bit_stream->byte_stream_offset = 2;
+		bit_stream->bit_buffer         = 0;
+		bit_stream->bit_buffer_size    = 0;
+
 		vmdk_test_memset_attempts_before_fail = test_number;
 
 		result = libvmdk_deflate_build_dynamic_huffman_trees(
@@ -944,6 +949,12 @@ int vmdk_test_deflate_build_dynamic_huffman_trees(
 		if( vmdk_test_memset_attempts_before_fail != -1 )
 		{
 			vmdk_test_memset_attempts_before_fail = -1;
+
+			if( error != NULL )
+			{
+				libcerror_error_free(
+				 &error );
+			}
 		}
 		else
 		{
@@ -2215,9 +2226,6 @@ int vmdk_test_deflate_read_block(
 	 "error",
 	 error );
 
-/* TODO: test uncompressed data too small
- */
-
 	/* Clean up
 	 */
 	result = libvmdk_bit_stream_free(
@@ -2467,9 +2475,6 @@ int vmdk_test_deflate_decompress(
 	 "error",
 	 error );
 
-/* TODO: test uncompressed data too small
- */
-
 	/* Test error cases
 	 */
 	result = libvmdk_deflate_decompress(
@@ -2594,9 +2599,6 @@ int vmdk_test_deflate_decompress_zlib(
 	 "error",
 	 error );
 
-/* TODO: test uncompressed data too small
- */
-
 	/* Test error cases
 	 */
 	result = libvmdk_deflate_decompress_zlib(
@@ -2686,6 +2688,606 @@ on_error:
 	return( 0 );
 }
 
+/* Tests libvmdk_deflate_decompress and libvmdk_deflate_decompress_zlib with stored, fixed and error streams
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_deflate_decompress_variants(
+     void )
+{
+	uint8_t uncompressed_data[ 8192 ];
+	uint8_t zlib_fixed_data[ 12 ] = {
+		0x78, 0x9c, 0x2b, 0x49, 0x2d, 0x2e, 0x01, 0x00, 0x04, 0x5d, 0x01, 0xc1
+	};
+	uint8_t raw_fixed_data[ 6 ] = {
+		0x2b, 0x49, 0x2d, 0x2e, 0x01, 0x00
+	};
+	uint8_t zlib_stored_data[ 23 ] = {
+		0x78, 0x01, 0x01, 0x0c, 0x00, 0xf3, 0xff, 0x48, 0x65, 0x6c, 0x6c, 0x6f,
+		0x2c, 0x20, 0x56, 0x4d, 0x44, 0x4b, 0x21, 0x19, 0x98, 0x03, 0x94
+	};
+	uint8_t raw_stored_data[ 17 ] = {
+		0x01, 0x0c, 0x00, 0xf3, 0xff, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x2c, 0x20,
+		0x56, 0x4d, 0x44, 0x4b, 0x21
+	};
+	uint8_t zlib_empty_data[ 11 ] = {
+		0x78, 0x01, 0x01, 0x00, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0x01
+	};
+	uint8_t zlib_repeat_data[ 11 ] = {
+		0x78, 0x9c, 0x4b, 0x4c, 0xc4, 0x0f, 0x00, 0xc8, 0x30, 0x0c, 0x21
+	};
+	uint8_t raw_stored_bad_len[ 5 ] = {
+		0x01, 0x04, 0x00, 0x00, 0x00
+	};
+	uint8_t raw_stored_truncated[ 6 ] = {
+		0x01, 0x04, 0x00, 0xfb, 0xff, 0x41
+	};
+	uint8_t raw_reserved_block[ 2 ] = {
+		0x07, 0x00
+	};
+	uint8_t zlib_bad_adler[ 12 ] = {
+		0x78, 0x9c, 0x2b, 0x49, 0x2d, 0x2e, 0x01, 0x00, 0x04, 0x5d, 0x01, 0xc2
+	};
+	uint8_t zlib_bad_cm[ 6 ] = {
+		0x79, 0x9b, 0x01, 0x00, 0x00, 0xff
+	};
+	uint8_t zlib_bad_cinfo[ 6 ] = {
+		0x88, 0x90, 0x01, 0x00, 0x00, 0xff
+	};
+	uint8_t zlib_bad_fcheck[ 6 ] = {
+		0x78, 0x9d, 0x01, 0x00, 0x00, 0xff
+	};
+	uint8_t zlib_preset_dict[ 6 ] = {
+		0x78, 0xbb, 0x01, 0x00, 0x00, 0xff
+	};
+	uint8_t zlib_truncated_checksum[ 9 ] = {
+		0x78, 0x9c, 0x2b, 0x49, 0x2d, 0x2e, 0x01, 0x00, 0x04
+	};
+
+	libcerror_error_t *error      = NULL;
+	size_t uncompressed_data_size = 0;
+	int compare_result            = 0;
+	int result                    = 0;
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+	int test_number               = 0;
+#endif
+
+	/* Test raw fixed Huffman stream
+	 */
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress(
+	          raw_fixed_data,
+	          sizeof( raw_fixed_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "uncompressed_data_size",
+	 uncompressed_data_size,
+	 (size_t) 4 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	compare_result = memory_compare(
+	                  uncompressed_data,
+	                  "test",
+	                  4 );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "compare_result",
+	 compare_result,
+	 0 );
+
+	/* Test zlib fixed Huffman stream
+	 */
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_fixed_data,
+	          sizeof( zlib_fixed_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "uncompressed_data_size",
+	 uncompressed_data_size,
+	 (size_t) 4 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test zlib fixed Huffman stream with LZ77 repetition
+	 */
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_repeat_data,
+	          sizeof( zlib_repeat_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "uncompressed_data_size",
+	 uncompressed_data_size,
+	 (size_t) 32 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test raw uncompressed (stored) block
+	 */
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress(
+	          raw_stored_data,
+	          sizeof( raw_stored_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "uncompressed_data_size",
+	 uncompressed_data_size,
+	 (size_t) 12 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	compare_result = memory_compare(
+	                  uncompressed_data,
+	                  "Hello, VMDK!",
+	                  12 );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "compare_result",
+	 compare_result,
+	 0 );
+
+	/* Test zlib uncompressed (stored) block
+	 */
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_stored_data,
+	          sizeof( zlib_stored_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "uncompressed_data_size",
+	 uncompressed_data_size,
+	 (size_t) 12 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test zlib empty stored block
+	 */
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_empty_data,
+	          sizeof( zlib_empty_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "uncompressed_data_size",
+	 uncompressed_data_size,
+	 (size_t) 0 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test error cases: uncompressed buffer too small, invalid blocks, invalid headers, bad Adler32
+	 */
+	uncompressed_data_size = 4;
+
+	result = libvmdk_deflate_decompress(
+	          raw_stored_data,
+	          sizeof( raw_stored_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = 2;
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_fixed_data,
+	          sizeof( zlib_fixed_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = (size_t) SSIZE_MAX + 1;
+
+	result = libvmdk_deflate_decompress(
+	          raw_stored_data,
+	          sizeof( raw_stored_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress(
+	          raw_stored_data,
+	          0,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_deflate_decompress(
+	          raw_stored_bad_len,
+	          sizeof( raw_stored_bad_len ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_deflate_decompress(
+	          raw_stored_truncated,
+	          sizeof( raw_stored_truncated ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_deflate_decompress(
+	          raw_reserved_block,
+	          sizeof( raw_reserved_block ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = (size_t) SSIZE_MAX + 1;
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_fixed_data,
+	          sizeof( zlib_fixed_data ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_fixed_data,
+	          2,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_bad_adler,
+	          sizeof( zlib_bad_adler ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_bad_cm,
+	          sizeof( zlib_bad_cm ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_bad_cinfo,
+	          sizeof( zlib_bad_cinfo ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_bad_fcheck,
+	          sizeof( zlib_bad_fcheck ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_preset_dict,
+	          sizeof( zlib_preset_dict ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_truncated_checksum,
+	          sizeof( zlib_truncated_checksum ),
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test truncated compressed body (only 4 bytes)
+	 */
+	uncompressed_data_size = sizeof( uncompressed_data );
+
+	result = libvmdk_deflate_decompress_zlib(
+	          zlib_truncated_checksum,
+	          4,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		uncompressed_data_size = sizeof( uncompressed_data );
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_deflate_decompress(
+		          raw_fixed_data,
+		          sizeof( raw_fixed_data ),
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		uncompressed_data_size = sizeof( uncompressed_data );
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_deflate_decompress_zlib(
+		          zlib_fixed_data,
+		          sizeof( zlib_fixed_data ),
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	for( test_number = 0;
+	     test_number < 10;
+	     test_number++ )
+	{
+		uncompressed_data_size = sizeof( uncompressed_data );
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_deflate_decompress_zlib(
+		          vmdk_test_deflate_compressed_data,
+		          2627,
+		          uncompressed_data,
+		          &uncompressed_data_size,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 /* The main program
@@ -2744,6 +3346,10 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_deflate_decompress_zlib",
 	 vmdk_test_deflate_decompress_zlib );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_deflate_decompress_variants",
+	 vmdk_test_deflate_decompress_variants );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 

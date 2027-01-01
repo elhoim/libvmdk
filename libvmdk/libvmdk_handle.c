@@ -1982,6 +1982,20 @@ int libvmdk_handle_close(
 			result = -1;
 		}
 	}
+	if( libcdata_array_empty(
+	     internal_handle->extent_values_array,
+	     (int (*)(intptr_t **, libcerror_error_t **)) &libvmdk_extent_values_free,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_FINALIZE_FAILED,
+		 "%s: unable to empty extent values array.",
+		 function );
+
+		result = -1;
+	}
 	if( libvmdk_extent_table_clear(
 	     internal_handle->extent_table,
 	     error ) != 1 )
@@ -2590,6 +2604,18 @@ int libvmdk_internal_handle_open_read_extent_data_files(
 			 && ( extent_file->primary_grain_directory_offset == (off64_t) -1 )
 			 && ( extent_file->compression_method == LIBVMDK_COMPRESSION_METHOD_DEFLATE ) )
 			{
+				if( extent_file_size < 1024 )
+				{
+					libcerror_error_set(
+					 error,
+					 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+					 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+					 "%s: invalid extent file: %d size value out of bounds.",
+					 function,
+					 extent_index );
+
+					goto on_error;
+				}
 				if( libvmdk_extent_file_read_file_header(
 				     extent_file,
 				     file_io_pool,
@@ -3074,6 +3100,17 @@ ssize_t libvmdk_internal_handle_read_buffer_from_file_io_pool(
 	}
 	else
 	{
+		if( internal_handle->io_handle->grain_size == 0 )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+			 "%s: invalid IO handle - grain size value out of bounds.",
+			 function );
+
+			return( -1 );
+		}
 		grain_index       = internal_handle->current_offset / internal_handle->io_handle->grain_size;
 		grain_data_offset = (off64_t) ( internal_handle->current_offset % internal_handle->io_handle->grain_size );
 
@@ -3099,11 +3136,13 @@ ssize_t libvmdk_internal_handle_read_buffer_from_file_io_pool(
 
 				return( -1 );
 			}
-			read_size = (size_t) ( internal_handle->io_handle->grain_size - grain_data_offset );
-
-			if( read_size > ( buffer_size - buffer_offset ) )
+			if( ( internal_handle->io_handle->grain_size - (size64_t) grain_data_offset ) > (size64_t) ( buffer_size - buffer_offset ) )
 			{
 				read_size = buffer_size - buffer_offset;
+			}
+			else
+			{
+				read_size = (size_t) ( internal_handle->io_handle->grain_size - (size64_t) grain_data_offset );
 			}
 			if( ( (size64_t) read_size > internal_handle->io_handle->media_size )
 			 || ( (size64_t) internal_handle->current_offset > ( internal_handle->io_handle->media_size - read_size ) ) )
@@ -3186,7 +3225,7 @@ ssize_t libvmdk_internal_handle_read_buffer_from_file_io_pool(
 					 error,
 					 LIBCERROR_ERROR_DOMAIN_RUNTIME,
 					 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
-					 "%s: unable to retrieve grain: %d data.",
+					 "%s: unable to retrieve grain: %" PRIu64 " data.",
 					 function,
 					 grain_index );
 
@@ -3198,13 +3237,14 @@ ssize_t libvmdk_internal_handle_read_buffer_from_file_io_pool(
 					 error,
 					 LIBCERROR_ERROR_DOMAIN_RUNTIME,
 					 LIBCERROR_RUNTIME_ERROR_VALUE_MISSING,
-					 "%s: missing grain: %d data.",
+					 "%s: missing grain: %" PRIu64 " data.",
 					 function,
 					 grain_index );
 
 					return( -1 );
 				}
-				if( (size64_t) grain_data_offset > grain_data->data_size )
+				if( ( grain_data_offset < 0 )
+				 || ( (size64_t) grain_data_offset > grain_data->data_size ) )
 				{
 					libcerror_error_set(
 					 error,

@@ -45,6 +45,7 @@
 #include "../libvmdk/libvmdk_definitions.h"
 #include "../libvmdk/libvmdk_handle.h"
 
+#include "../libvmdk/cowd_sparse_file_header.h"
 #include "../libvmdk/vmdk_sparse_file_header.h"
 
 #if !defined( LIBVMDK_HAVE_BFIO )
@@ -4558,6 +4559,1906 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT )
+
+/* Tests the libvmdk_handle_open_extent_data_file function
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_handle_open_extent_data_file(
+     libvmdk_handle_t *handle,
+     const system_character_t *source )
+{
+	char narrow_source[ 512 ];
+
+	libbfio_pool_t *file_io_pool = NULL;
+	libcerror_error_t *error     = NULL;
+	size_t source_length         = 0;
+	int result                   = 0;
+
+	/* Initialize test
+	 */
+	result = libbfio_pool_initialize(
+	          &file_io_pool,
+	          1,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	result = libvmdk_handle_open_extent_data_file(
+	          NULL,
+	          file_io_pool,
+	          0,
+	          "vmdk_test_nonexistent_extent.vmdk",
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_handle_open_extent_data_file(
+	          (libvmdk_internal_handle_t *) handle,
+	          file_io_pool,
+	          0,
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_handle_open_extent_data_file(
+	          (libvmdk_internal_handle_t *) handle,
+	          file_io_pool,
+	          0,
+	          "vmdk_test_nonexistent_extent.vmdk",
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test regular case
+	 */
+	source_length = system_string_length(
+	                 source );
+
+	if( source_length < sizeof( narrow_source ) )
+	{
+		result = vmdk_test_get_narrow_source(
+		          source,
+		          narrow_source,
+		          sizeof( narrow_source ),
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvmdk_handle_open_extent_data_file(
+		          (libvmdk_internal_handle_t *) handle,
+		          file_io_pool,
+		          0,
+		          narrow_source,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		/* Test invalid pool index error case
+		 */
+		result = libvmdk_handle_open_extent_data_file(
+		          (libvmdk_internal_handle_t *) handle,
+		          file_io_pool,
+		          -1,
+		          narrow_source,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Clean up
+	 */
+	libbfio_pool_free(
+	 &file_io_pool,
+	 NULL );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+
+/* Tests the libvmdk_handle_open_extent_data_file_wide function
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_handle_open_extent_data_file_wide(
+     libvmdk_handle_t *handle,
+     const system_character_t *source )
+{
+	wchar_t wide_source[ 512 ];
+
+	libbfio_pool_t *file_io_pool = NULL;
+	libcerror_error_t *error     = NULL;
+	size_t source_length         = 0;
+	int result                   = 0;
+
+	/* Initialize test
+	 */
+	result = libbfio_pool_initialize(
+	          &file_io_pool,
+	          1,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	result = libvmdk_handle_open_extent_data_file_wide(
+	          NULL,
+	          file_io_pool,
+	          0,
+	          L"vmdk_test_nonexistent_extent.vmdk",
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_handle_open_extent_data_file_wide(
+	          (libvmdk_internal_handle_t *) handle,
+	          file_io_pool,
+	          0,
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_handle_open_extent_data_file_wide(
+	          (libvmdk_internal_handle_t *) handle,
+	          file_io_pool,
+	          0,
+	          L"vmdk_test_nonexistent_extent.vmdk",
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test regular case
+	 */
+	source_length = system_string_length(
+	                 source );
+
+	if( source_length < 512 )
+	{
+		result = vmdk_test_get_wide_source(
+		          source,
+		          wide_source,
+		          512,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvmdk_handle_open_extent_data_file_wide(
+		          (libvmdk_internal_handle_t *) handle,
+		          file_io_pool,
+		          0,
+		          wide_source,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		/* Test invalid pool index error case
+		 */
+		result = libvmdk_handle_open_extent_data_file_wide(
+		          (libvmdk_internal_handle_t *) handle,
+		          file_io_pool,
+		          -1,
+		          wide_source,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Clean up
+	 */
+	libbfio_pool_free(
+	 &file_io_pool,
+	 NULL );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+/* Tests synthetic COWD, stream-optimized compressed, 4 GiB sparse grain (timeout regression)
+ * and error cases in libvmdk_handle
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_handle_read_synthetic_edge_cases(
+     void )
+{
+	uint8_t cowd_image[ 512 * 24 ];
+	uint8_t large_grain_image[ 512 * 8 ];
+	uint8_t stream_image[ 512 * 16 ];
+	uint8_t read_buffer[ 512 ];
+	uint8_t zlib_grain[ 32 ] = {
+		0x78, 0x9c, 0xed, 0xc1, 0x01, 0x0d, 0x00, 0x00, 0x00, 0xc2, 0xa0, 0x94,
+		0xef, 0x5f, 0xc5, 0x1c, 0x6e, 0x40, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0xef, 0x06, 0x66, 0xe1, 0xa0, 0x97
+	};
+
+	const char *large_grain_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=11111111\n"
+		"parentCID=ffffffff\n"
+		"createType=\"monolithicSparse\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8388608 SPARSE \"large.vmdk\"\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n"
+		"\n"
+		"ddb.virtualHWVersion = \"9\"\n";
+	const char *stream_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=22222222\n"
+		"parentCID=ffffffff\n"
+		"createType=\"streamOptimized\"\n"
+		"\n"
+		"# Extent description\n"
+		"RDONLY 32 SPARSE \"stream.vmdk\"\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n"
+		"\n"
+		"ddb.virtualHWVersion = \"9\"\n";
+	cowd_sparse_file_header_t *cowd_header = NULL;
+	libbfio_handle_t *extent_io_handle     = NULL;
+	libbfio_handle_t *file_io_handle       = NULL;
+	libbfio_pool_t *file_io_pool           = NULL;
+	libcerror_error_t *error               = NULL;
+	libvmdk_handle_t *handle               = NULL;
+	vmdk_sparse_file_header_t *vmdk_header = NULL;
+	void *memcpy_result                    = NULL;
+	void *memset_result                    = NULL;
+	ssize_t read_count                     = 0;
+	int byte_index                         = 0;
+	int result                             = 0;
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+	int test_number                        = 0;
+#endif
+
+	/* 1. Test 4 GiB grain_size sparse VMDK (regression test for i386 truncation timeout)
+	 */
+	memset_result = memory_set(
+	                 large_grain_image,
+	                 0,
+	                 sizeof( large_grain_image ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	vmdk_header = (vmdk_sparse_file_header_t *) large_grain_image;
+
+	memcpy_result = memory_copy(
+	                 vmdk_header->signature,
+	                 "KDMV",
+	                 4 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->version,
+	 1 );
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->flags,
+	 LIBVMDK_FLAG_NEW_LINE_DETECTION_VALID );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->maximum_data_number_of_sectors,
+	 (uint64_t) 0x00800000ULL );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->grain_number_of_sectors,
+	 (uint64_t) 0x00800000ULL );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->descriptor_sector_number,
+	 (uint64_t) 1 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->descriptor_number_of_sectors,
+	 (uint64_t) 1 );
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->number_of_grain_table_entries,
+	 1 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->secondary_grain_directory_sector_number,
+	 (uint64_t) 2 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->primary_grain_directory_sector_number,
+	 (uint64_t) 3 );
+	vmdk_header->single_end_of_line_character        = (uint8_t) '\n';
+	vmdk_header->non_end_of_line_character           = (uint8_t) ' ';
+	vmdk_header->first_double_end_of_line_character  = (uint8_t) '\r';
+	vmdk_header->second_double_end_of_line_character = (uint8_t) '\n';
+
+	memcpy_result = memory_copy(
+	                 &( large_grain_image[ 512 ] ),
+	                 large_grain_descriptor,
+	                 narrow_string_length(
+	                  large_grain_descriptor ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	result = libvmdk_handle_initialize(
+	          &handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_initialize(
+	          &file_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          file_io_handle,
+	          large_grain_image,
+	          sizeof( large_grain_image ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_file_io_handle(
+	          handle,
+	          file_io_handle,
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_pool_initialize(
+	          &file_io_pool,
+	          1,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_initialize(
+	          &extent_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          extent_io_handle,
+	          large_grain_image,
+	          sizeof( large_grain_image ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_pool_set_handle(
+	          file_io_pool,
+	          0,
+	          extent_io_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	extent_io_handle = NULL;
+
+	result = libvmdk_handle_open_extent_data_files_file_io_pool(
+	          handle,
+	          file_io_pool,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memset_result = memory_set(
+	                 read_buffer,
+	                 0xaa,
+	                 sizeof( read_buffer ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	read_count = libvmdk_handle_read_buffer(
+	              handle,
+	              read_buffer,
+	              497,
+	              &error );
+
+	VMDK_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 497 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	for( byte_index = 0;
+	     byte_index < 497;
+	     byte_index++ )
+	{
+		VMDK_TEST_ASSERT_EQUAL_UINT8(
+		 "read_buffer[ byte_index ]",
+		 read_buffer[ byte_index ],
+		 (uint8_t) 0 );
+	}
+	/* Also test read_buffer with buffer_size 0 and invalid buffer
+	 */
+	read_count = libvmdk_handle_read_buffer(
+	              handle,
+	              read_buffer,
+	              0,
+	              &error );
+
+	VMDK_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 0 );
+
+	libvmdk_handle_close(
+	 handle,
+	 NULL );
+	libbfio_pool_free(
+	 &file_io_pool,
+	 NULL );
+	libbfio_handle_free(
+	 &file_io_handle,
+	 NULL );
+
+	/* 2. Test COWD sparse extent image opened via descriptor file
+	 */
+	memset_result = memory_set(
+	                 cowd_image,
+	                 0,
+	                 sizeof( cowd_image ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	cowd_header = (cowd_sparse_file_header_t *) cowd_image;
+
+	memcpy_result = memory_copy(
+	                 cowd_header->signature,
+	                 "COWD",
+	                 4 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 cowd_header->version,
+	 1 );
+	byte_stream_copy_from_uint32_little_endian(
+	 cowd_header->flags,
+	 3 );
+	byte_stream_copy_from_uint32_little_endian(
+	 cowd_header->maximum_data_number_of_sectors,
+	 32 );
+	byte_stream_copy_from_uint32_little_endian(
+	 cowd_header->grain_number_of_sectors,
+	 16 );
+	byte_stream_copy_from_uint32_little_endian(
+	 cowd_header->primary_grain_directory_sector_number,
+	 4 );
+	byte_stream_copy_from_uint32_little_endian(
+	 cowd_header->number_of_grain_directory_entries,
+	 1 );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( cowd_image[ 512 * 4 ] ),
+	 5 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( cowd_image[ 512 * 5 ] ),
+	 8 );
+	memset_result = memory_set(
+	                 &( cowd_image[ 512 * 8 ] ),
+	                 0x77,
+	                 512 * 16 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	/* Opening raw COWD file directly returns -1 (unsupported top-level file type)
+	 */
+	result = libbfio_memory_range_initialize(
+	          &file_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          file_io_handle,
+	          cowd_image,
+	          sizeof( cowd_image ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_file_io_handle(
+	          handle,
+	          file_io_handle,
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	libbfio_handle_free(
+	 &file_io_handle,
+	 NULL );
+
+	/* 3. Test streamOptimized compressed VMDK with footer header and deflate grain
+	 */
+	memset_result = memory_set(
+	                 stream_image,
+	                 0,
+	                 sizeof( stream_image ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	vmdk_header = (vmdk_sparse_file_header_t *) stream_image;
+
+	memcpy_result = memory_copy(
+	                 vmdk_header->signature,
+	                 "KDMV",
+	                 4 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->version,
+	 3 );
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->flags,
+	 LIBVMDK_FLAG_NEW_LINE_DETECTION_VALID
+	 | LIBVMDK_FLAG_HAS_GRAIN_COMPRESSION
+	 | LIBVMDK_FLAG_HAS_DATA_MARKERS );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->maximum_data_number_of_sectors,
+	 (uint64_t) 32 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->grain_number_of_sectors,
+	 (uint64_t) 16 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->descriptor_sector_number,
+	 (uint64_t) 1 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->descriptor_number_of_sectors,
+	 (uint64_t) 1 );
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->number_of_grain_table_entries,
+	 2 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->secondary_grain_directory_sector_number,
+	 (uint64_t) 0 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->primary_grain_directory_sector_number,
+	 (uint64_t) UINT64_MAX );
+	vmdk_header->single_end_of_line_character        = (uint8_t) '\n';
+	vmdk_header->non_end_of_line_character           = (uint8_t) ' ';
+	vmdk_header->first_double_end_of_line_character  = (uint8_t) '\r';
+	vmdk_header->second_double_end_of_line_character = (uint8_t) '\n';
+	byte_stream_copy_from_uint16_little_endian(
+	 vmdk_header->compression_method,
+	 LIBVMDK_COMPRESSION_METHOD_DEFLATE );
+
+	memcpy_result = memory_copy(
+	                 &( stream_image[ 512 ] ),
+	                 stream_descriptor,
+	                 narrow_string_length(
+	                  stream_descriptor ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	/* Compressed grain 0 at sector 2: 8-byte LBA (0) + 4-byte size (32) + zlib_grain
+	 */
+	byte_stream_copy_from_uint64_little_endian(
+	 &( stream_image[ 512 * 2 ] ),
+	 (uint64_t) 0 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( stream_image[ 512 * 2 + 8 ] ),
+	 32 );
+	memcpy_result = memory_copy(
+	                 &( stream_image[ 512 * 2 + 12 ] ),
+	                 zlib_grain,
+	                 32 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	/* Grain table at sector 4: grain 0 at sector 2, grain 1 sparse (0)
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( stream_image[ 512 * 4 ] ),
+	 2 );
+
+	/* Grain directory at sector 5: entry 0 -> sector 4
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( stream_image[ 512 * 5 ] ),
+	 4 );
+
+	/* Footer header at file_size - 1024 (sector 14) with primary GD at sector 5
+	 */
+	memcpy_result = memory_copy(
+	                 &( stream_image[ sizeof( stream_image ) - 1024 ] ),
+	                 stream_image,
+	                 512 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	vmdk_header = (vmdk_sparse_file_header_t *) &( stream_image[ sizeof( stream_image ) - 1024 ] );
+
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->primary_grain_directory_sector_number,
+	 (uint64_t) 5 );
+
+	result = libbfio_memory_range_initialize(
+	          &file_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          file_io_handle,
+	          stream_image,
+	          sizeof( stream_image ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_file_io_handle(
+	          handle,
+	          file_io_handle,
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_pool_initialize(
+	          &file_io_pool,
+	          1,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_initialize(
+	          &extent_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          extent_io_handle,
+	          stream_image,
+	          sizeof( stream_image ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_pool_set_handle(
+	          file_io_pool,
+	          0,
+	          extent_io_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	extent_io_handle = NULL;
+
+	result = libvmdk_handle_open_extent_data_files_file_io_pool(
+	          handle,
+	          file_io_pool,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	read_count = libvmdk_handle_read_buffer_at_offset(
+	              handle,
+	              read_buffer,
+	              64,
+	              0,
+	              &error );
+
+	VMDK_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 64 );
+
+	VMDK_TEST_ASSERT_EQUAL_UINT8(
+	 "read_buffer[ 0 ]",
+	 read_buffer[ 0 ],
+	 (uint8_t) 0x55 );
+
+	libvmdk_handle_close(
+	 handle,
+	 NULL );
+	libbfio_pool_free(
+	 &file_io_pool,
+	 NULL );
+	libbfio_handle_free(
+	 &file_io_handle,
+	 NULL );
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+
+	/* Test open_file_io_handle with malloc failing on sparse image
+	 */
+	result = libbfio_memory_range_initialize(
+	          &file_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          file_io_handle,
+	          large_grain_image,
+	          sizeof( large_grain_image ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( test_number = 0;
+	     test_number < 12;
+	     test_number++ )
+	{
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_handle_open_file_io_handle(
+		          handle,
+		          file_io_handle,
+		          LIBVMDK_OPEN_READ,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			if( result == 1 )
+			{
+				libvmdk_handle_close(
+				 handle,
+				 NULL );
+			}
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	libbfio_handle_free(
+	 &file_io_handle,
+	 NULL );
+
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
+
+	libvmdk_handle_free(
+	 &handle,
+	 NULL );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		libvmdk_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( extent_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &extent_io_handle,
+		 NULL );
+	}
+	if( file_io_pool != NULL )
+	{
+		libbfio_pool_free(
+		 &file_io_pool,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Helper to write a temporary file for handle on-disk tests
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_handle_write_temp_file(
+     const char *filename,
+     const uint8_t *data,
+     size_t data_size )
+{
+	FILE *file_stream  = NULL;
+	size_t write_count = 0;
+
+	file_stream = fopen(
+	               filename,
+	               "wb" );
+
+	if( file_stream == NULL )
+	{
+		return( 0 );
+	}
+	write_count = fwrite(
+	               data,
+	               1,
+	               data_size,
+	               file_stream );
+
+	fclose(
+	 file_stream );
+
+	if( write_count != data_size )
+	{
+		return( 0 );
+	}
+	return( 1 );
+}
+
+/* Tests libvmdk_handle_open, open_wide, open_extent_data_files, flat read,
+ * sparse parent fallback read, signal_abort, and signature edge cases
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_handle_open_and_read_on_disk(
+     void )
+{
+	uint8_t flat_data[ 4096 ];
+	uint8_t sparse_parent_image[ 512 * 24 ];
+	uint8_t sparse_child_image[ 512 * 8 ];
+	uint8_t short_data[ 8 ] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08 };
+	uint8_t raw_data[ 64 ];
+	uint8_t bad_comment_data[ 64 ];
+	uint8_t read_buffer[ 512 ];
+
+	const char *flat_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=aaaaaaaa\n"
+		"parentCID=ffffffff\n"
+		"createType=\"twoGbMaxExtentFlat\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_hdl_flat_data.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n"
+		"\n"
+		"ddb.virtualHWVersion = \"9\"\n";
+	const char *sparse_parent_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=bbbbbbbb\n"
+		"parentCID=ffffffff\n"
+		"createType=\"monolithicSparse\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 16 SPARSE \"vmdk_test_hdl_sp_parent.vmdk\"\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n"
+		"\n"
+		"ddb.virtualHWVersion = \"9\"\n";
+	const char *sparse_child_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=cccccccc\n"
+		"parentCID=bbbbbbbb\n"
+		"parentFileNameHint=\"vmdk_test_hdl_sp_parent.vmdk\"\n"
+		"createType=\"monolithicSparse\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 16 SPARSE \"vmdk_test_hdl_sp_child.vmdk\"\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n"
+		"\n"
+		"ddb.virtualHWVersion = \"9\"\n";
+	const char *missing_ext_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=dddddddd\n"
+		"parentCID=ffffffff\n"
+		"createType=\"twoGbMaxExtentFlat\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_hdl_nonexistent_ext.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n"
+		"\n"
+		"ddb.virtualHWVersion = \"9\"\n";
+	libbfio_handle_t *file_io_handle       = NULL;
+	libcerror_error_t *error               = NULL;
+	libvmdk_handle_t *child_handle         = NULL;
+	libvmdk_handle_t *handle               = NULL;
+	libvmdk_handle_t *parent_handle        = NULL;
+	vmdk_sparse_file_header_t *vmdk_header = NULL;
+	void *memcpy_result                    = NULL;
+	void *memset_result                    = NULL;
+	ssize_t read_count                     = 0;
+	int result                             = 0;
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+	int test_number                        = 0;
+#endif
+
+	memset_result = memory_set(
+	                 flat_data,
+	                 0x3c,
+	                 sizeof( flat_data ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	memset_result = memory_set(
+	                 raw_data,
+	                 0x11,
+	                 sizeof( raw_data ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	memset_result = memory_set(
+	                 bad_comment_data,
+	                 '#',
+	                 sizeof( bad_comment_data ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	/* Build sparse parent image with 1 allocated grain filled with 0xaa
+	 */
+	memset_result = memory_set(
+	                 sparse_parent_image,
+	                 0,
+	                 sizeof( sparse_parent_image ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	vmdk_header = (vmdk_sparse_file_header_t *) sparse_parent_image;
+
+	memcpy_result = memory_copy(
+	                 vmdk_header->signature,
+	                 "KDMV",
+	                 4 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->version,
+	 1 );
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->flags,
+	 LIBVMDK_FLAG_NEW_LINE_DETECTION_VALID );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->maximum_data_number_of_sectors,
+	 (uint64_t) 16 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->grain_number_of_sectors,
+	 (uint64_t) 16 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->descriptor_sector_number,
+	 (uint64_t) 1 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->descriptor_number_of_sectors,
+	 (uint64_t) 1 );
+	byte_stream_copy_from_uint32_little_endian(
+	 vmdk_header->number_of_grain_table_entries,
+	 1 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->secondary_grain_directory_sector_number,
+	 (uint64_t) 2 );
+	byte_stream_copy_from_uint64_little_endian(
+	 vmdk_header->primary_grain_directory_sector_number,
+	 (uint64_t) 3 );
+	vmdk_header->single_end_of_line_character        = (uint8_t) '\n';
+	vmdk_header->non_end_of_line_character           = (uint8_t) ' ';
+	vmdk_header->first_double_end_of_line_character  = (uint8_t) '\r';
+	vmdk_header->second_double_end_of_line_character = (uint8_t) '\n';
+
+	memcpy_result = memory_copy(
+	                 &( sparse_parent_image[ 512 ] ),
+	                 sparse_parent_descriptor,
+	                 narrow_string_length(
+	                  sparse_parent_descriptor ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	/* Primary & secondary GD at sectors 2 and 3 -> GT at sector 4
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( sparse_parent_image[ 512 * 2 ] ),
+	 4 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( sparse_parent_image[ 512 * 3 ] ),
+	 4 );
+	/* GT at sector 4 -> grain 0 at sector 8
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( sparse_parent_image[ 512 * 4 ] ),
+	 8 );
+	memset_result = memory_set(
+	                 &( sparse_parent_image[ 512 * 8 ] ),
+	                 0xaa,
+	                 512 * 16 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	/* Build sparse child image with all sparse grains (falls back to parent)
+	 */
+	memset_result = memory_set(
+	                 sparse_child_image,
+	                 0,
+	                 sizeof( sparse_child_image ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	memcpy_result = memory_copy(
+	                 sparse_child_image,
+	                 sparse_parent_image,
+	                 512 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	memcpy_result = memory_copy(
+	                 &( sparse_child_image[ 512 ] ),
+	                 sparse_child_descriptor,
+	                 narrow_string_length(
+	                  sparse_child_descriptor ) );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	/* Write temp files
+	 */
+	result = vmdk_test_handle_write_temp_file(
+	          "vmdk_test_hdl_flat_data.vmdk",
+	          flat_data,
+	          sizeof( flat_data ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vmdk_test_handle_write_temp_file(
+	          "vmdk_test_hdl_flat.vmdk",
+	          (const uint8_t *) flat_descriptor,
+	          narrow_string_length(
+	           flat_descriptor ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vmdk_test_handle_write_temp_file(
+	          "vmdk_test_hdl_sp_parent.vmdk",
+	          sparse_parent_image,
+	          sizeof( sparse_parent_image ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vmdk_test_handle_write_temp_file(
+	          "vmdk_test_hdl_sp_child.vmdk",
+	          sparse_child_image,
+	          sizeof( sparse_child_image ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vmdk_test_handle_write_temp_file(
+	          "vmdk_test_hdl_missing_ext.vmdk",
+	          (const uint8_t *) missing_ext_descriptor,
+	          narrow_string_length(
+	           missing_ext_descriptor ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* 1. Test flat VMDK open, open_extent_data_files, and stream read (including past-EOF clamping)
+	 */
+	result = libvmdk_handle_initialize(
+	          &handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open(
+	          handle,
+	          "vmdk_test_hdl_flat.vmdk",
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_extent_data_files(
+	          handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Calling open_extent_data_files a second time returns -1
+	 */
+	result = libvmdk_handle_open_extent_data_files(
+	          handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libvmdk_handle_read_buffer_at_offset(
+	              handle,
+	              read_buffer,
+	              64,
+	              0,
+	              &error );
+
+	VMDK_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 64 );
+
+	VMDK_TEST_ASSERT_EQUAL_UINT8(
+	 "read_buffer[ 0 ]",
+	 read_buffer[ 0 ],
+	 (uint8_t) 0x3c );
+
+	/* Read straddling EOF on flat extent
+	 */
+	read_count = libvmdk_handle_read_buffer_at_offset(
+	              handle,
+	              read_buffer,
+	              128,
+	              4064,
+	              &error );
+
+	VMDK_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 32 );
+
+	/* Read at EOF returns 0
+	 */
+	read_count = libvmdk_handle_read_buffer_at_offset(
+	              handle,
+	              read_buffer,
+	              64,
+	              4096,
+	              &error );
+
+	VMDK_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 0 );
+
+	libvmdk_handle_close(
+	 handle,
+	 NULL );
+
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+
+	/* 2. Test libvmdk_handle_open_wide on flat VMDK
+	 */
+	result = libvmdk_handle_open_wide(
+	          handle,
+	          L"vmdk_test_hdl_flat.vmdk",
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_extent_data_files(
+	          handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libvmdk_handle_close(
+	 handle,
+	 NULL );
+
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	/* 3. Test open_extent_data_files with missing extent file
+	 */
+	result = libvmdk_handle_open(
+	          handle,
+	          "vmdk_test_hdl_missing_ext.vmdk",
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_extent_data_files(
+	          handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	libvmdk_handle_close(
+	 handle,
+	 NULL );
+
+	/* 4. Test sparse child + parent handle fallback read AND signal_abort during read
+	 */
+	result = libvmdk_handle_initialize(
+	          &parent_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open(
+	          parent_handle,
+	          "vmdk_test_hdl_sp_parent.vmdk",
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_extent_data_files(
+	          parent_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_initialize(
+	          &child_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open(
+	          child_handle,
+	          "vmdk_test_hdl_sp_child.vmdk",
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_extent_data_files(
+	          child_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_set_parent_handle(
+	          child_handle,
+	          parent_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	read_count = libvmdk_handle_read_buffer_at_offset(
+	              child_handle,
+	              read_buffer,
+	              64,
+	              0,
+	              &error );
+
+	VMDK_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 64 );
+
+	VMDK_TEST_ASSERT_EQUAL_UINT8(
+	 "read_buffer[ 0 ]",
+	 read_buffer[ 0 ],
+	 (uint8_t) 0xaa );
+
+	/* Test signal_abort breaks out of read loop cleanly
+	 */
+	result = libvmdk_handle_signal_abort(
+	          child_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	read_count = libvmdk_handle_read_buffer_at_offset(
+	              child_handle,
+	              read_buffer,
+	              64,
+	              0,
+	              &error );
+
+	VMDK_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 64 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	libvmdk_handle_close(
+	 child_handle,
+	 NULL );
+	libvmdk_handle_free(
+	 &child_handle,
+	 NULL );
+	libvmdk_handle_close(
+	 parent_handle,
+	 NULL );
+	libvmdk_handle_free(
+	 &parent_handle,
+	 NULL );
+
+	/* 5. Test signature edge cases (short file, raw data, bad comment)
+	 */
+	result = libbfio_memory_range_initialize(
+	          &file_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          file_io_handle,
+	          short_data,
+	          sizeof( short_data ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_file_io_handle(
+	          handle,
+	          file_io_handle,
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	libbfio_handle_free(
+	 &file_io_handle,
+	 NULL );
+
+	result = libbfio_memory_range_initialize(
+	          &file_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          file_io_handle,
+	          raw_data,
+	          sizeof( raw_data ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_file_io_handle(
+	          handle,
+	          file_io_handle,
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	libbfio_handle_free(
+	 &file_io_handle,
+	 NULL );
+
+	result = libbfio_memory_range_initialize(
+	          &file_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_memory_range_set(
+	          file_io_handle,
+	          bad_comment_data,
+	          sizeof( bad_comment_data ),
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_handle_open_file_io_handle(
+	          handle,
+	          file_io_handle,
+	          LIBVMDK_OPEN_READ,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	libbfio_handle_free(
+	 &file_io_handle,
+	 NULL );
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+
+	/* 6. Test malloc failures in handle_open, handle_open_wide, open_extent_data_files
+	 */
+	for( test_number = 0;
+	     test_number < 20;
+	     test_number++ )
+	{
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_handle_open(
+		          handle,
+		          "vmdk_test_hdl_flat.vmdk",
+		          LIBVMDK_OPEN_READ,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			if( result == 1 )
+			{
+				libvmdk_handle_close(
+				 handle,
+				 NULL );
+			}
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	for( test_number = 0;
+	     test_number < 20;
+	     test_number++ )
+	{
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_handle_open_wide(
+		          handle,
+		          L"vmdk_test_hdl_flat.vmdk",
+		          LIBVMDK_OPEN_READ,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			if( result == 1 )
+			{
+				libvmdk_handle_close(
+				 handle,
+				 NULL );
+			}
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	for( test_number = 0;
+	     test_number < 25;
+	     test_number++ )
+	{
+		result = libvmdk_handle_open(
+		          handle,
+		          "vmdk_test_hdl_sp_parent.vmdk",
+		          LIBVMDK_OPEN_READ,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_handle_open_extent_data_files(
+		          handle,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+		libvmdk_handle_close(
+		 handle,
+		 NULL );
+	}
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
+
+	libvmdk_handle_free(
+	 &handle,
+	 NULL );
+
+	remove(
+	 "vmdk_test_hdl_missing_ext.vmdk" );
+	remove(
+	 "vmdk_test_hdl_sp_child.vmdk" );
+	remove(
+	 "vmdk_test_hdl_sp_parent.vmdk" );
+	remove(
+	 "vmdk_test_hdl_flat.vmdk" );
+	remove(
+	 "vmdk_test_hdl_flat_data.vmdk" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( child_handle != NULL )
+	{
+		libvmdk_handle_free(
+		 &child_handle,
+		 NULL );
+	}
+	if( parent_handle != NULL )
+	{
+		libvmdk_handle_free(
+		 &parent_handle,
+		 NULL );
+	}
+	if( handle != NULL )
+	{
+		libvmdk_handle_free(
+		 &handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	remove(
+	 "vmdk_test_hdl_missing_ext.vmdk" );
+	remove(
+	 "vmdk_test_hdl_sp_child.vmdk" );
+	remove(
+	 "vmdk_test_hdl_sp_parent.vmdk" );
+	remove(
+	 "vmdk_test_hdl_flat.vmdk" );
+	remove(
+	 "vmdk_test_hdl_flat_data.vmdk" );
+
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -4630,6 +6531,18 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_handle_read_synthetic_images",
 	 vmdk_test_handle_read_synthetic_images );
+
+#if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT )
+
+	VMDK_TEST_RUN(
+	 "libvmdk_handle_read_synthetic_edge_cases",
+	 vmdk_test_handle_read_synthetic_edge_cases );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_handle_open_and_read_on_disk",
+	 vmdk_test_handle_open_and_read_on_disk );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 	if( source != NULL )
@@ -4759,21 +6672,21 @@ int main(
 
 #if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT )
 
-		/* TODO: add tests for libvmdk_handle_open_extent_data_file
-		 */
+		VMDK_TEST_RUN_WITH_ARGS(
+		 "libvmdk_handle_open_extent_data_file",
+		 vmdk_test_handle_open_extent_data_file,
+		 handle,
+		 source );
 
 #if defined( HAVE_WIDE_CHARACTER_TYPE )
 
-		/* TODO: add tests for libvmdk_handle_open_extent_data_file_wide
-		 */
+		VMDK_TEST_RUN_WITH_ARGS(
+		 "libvmdk_handle_open_extent_data_file_wide",
+		 vmdk_test_handle_open_extent_data_file_wide,
+		 handle,
+		 source );
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
-
-		/* TODO: add tests for libvmdk_internal_handle_open_read_extent_data_files
-		 */
-
-		/* TODO: add tests for libvmdk_internal_handle_open_read_signature
-		 */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 

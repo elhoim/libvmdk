@@ -1621,6 +1621,298 @@ on_error:
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
+/* Tests memory error and edge cases in libvmdk_extent_values
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_extent_values_memory_and_edge_cases(
+     void )
+{
+	uint8_t utf8_filename[ 4 ];
+	uint16_t utf16_filename[ 4 ];
+
+	libcerror_error_t *error               = NULL;
+	libvmdk_extent_values_t *extent_values = NULL;
+	size_t string_size                     = 0;
+	int result                             = 0;
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+	int test_number                        = 0;
+#endif
+
+	result = libvmdk_extent_values_initialize(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test get_utf8/16_filename(_size) when filename is not set
+	 */
+	result = libvmdk_extent_values_get_utf8_filename_size(
+	          extent_values,
+	          &string_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libvmdk_extent_values_get_utf8_filename(
+	          extent_values,
+	          utf8_filename,
+	          4,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libvmdk_extent_values_get_utf16_filename_size(
+	          extent_values,
+	          &string_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libvmdk_extent_values_get_utf16_filename(
+	          extent_values,
+	          utf16_filename,
+	          4,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+
+	/* Test set_filename with malloc and memcpy failing
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_values_set_filename(
+		          extent_values,
+		          "filename.vmdk",
+		          13,
+		          0,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			libvmdk_extent_values_free(
+			 &extent_values,
+			 NULL );
+			libvmdk_extent_values_initialize(
+			 &extent_values,
+			 NULL );
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#if defined( OPTIMIZATION_DISABLED )
+	vmdk_test_memcpy_attempts_before_fail = 0;
+
+	result = libvmdk_extent_values_set_filename(
+	          extent_values,
+	          "filename.vmdk",
+	          13,
+	          0,
+	          &error );
+
+	if( vmdk_test_memcpy_attempts_before_fail != -1 )
+	{
+		vmdk_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+	/* Test set_alternate_filename with malloc and memcpy failing
+	 */
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		libvmdk_extent_values_free(
+		 &extent_values,
+		 NULL );
+		libvmdk_extent_values_initialize(
+		 &extent_values,
+		 NULL );
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_values_set_alternate_filename(
+		          extent_values,
+		          "alternate.vmdk",
+		          14,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#if defined( OPTIMIZATION_DISABLED )
+	libvmdk_extent_values_free(
+	 &extent_values,
+	 NULL );
+	libvmdk_extent_values_initialize(
+	 &extent_values,
+	 NULL );
+
+	vmdk_test_memcpy_attempts_before_fail = 0;
+
+	result = libvmdk_extent_values_set_alternate_filename(
+	          extent_values,
+	          "alternate.vmdk",
+	          14,
+	          &error );
+
+	if( vmdk_test_memcpy_attempts_before_fail != -1 )
+	{
+		vmdk_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+#if defined( HAVE_WIDE_CHARACTER_TYPE )
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		libvmdk_extent_values_free(
+		 &extent_values,
+		 NULL );
+		libvmdk_extent_values_initialize(
+		 &extent_values,
+		 NULL );
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_values_set_alternate_filename_wide(
+		          extent_values,
+		          L"alternate.vmdk",
+		          14,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#if defined( OPTIMIZATION_DISABLED )
+	libvmdk_extent_values_free(
+	 &extent_values,
+	 NULL );
+	libvmdk_extent_values_initialize(
+	 &extent_values,
+	 NULL );
+
+	vmdk_test_memcpy_attempts_before_fail = 0;
+
+	result = libvmdk_extent_values_set_alternate_filename_wide(
+	          extent_values,
+	          L"alternate.vmdk",
+	          14,
+	          &error );
+
+	if( vmdk_test_memcpy_attempts_before_fail != -1 )
+	{
+		vmdk_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
+
+	libvmdk_extent_values_free(
+	 &extent_values,
+	 NULL );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extent_values != NULL )
+	{
+		libvmdk_extent_values_free(
+		 &extent_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 /* The main program
@@ -1675,6 +1967,10 @@ int main(
 	 vmdk_test_extent_values_set_alternate_filename_wide );
 
 #endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
+
+	VMDK_TEST_RUN(
+	 "libvmdk_extent_values_memory_and_edge_cases",
+	 vmdk_test_extent_values_memory_and_edge_cases );
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 

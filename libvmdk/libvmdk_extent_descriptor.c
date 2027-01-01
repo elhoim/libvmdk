@@ -372,10 +372,12 @@ int libvmdk_extent_descriptor_get_utf8_filename_size(
 		return( -1 );
 	}
 #endif
-	if( libvmdk_extent_values_get_utf8_filename_size(
-	     internal_extent_descriptor->extent_values,
-	     utf8_string_size,
-	     error ) != 1 )
+	result = libvmdk_extent_values_get_utf8_filename_size(
+	          internal_extent_descriptor->extent_values,
+	          utf8_string_size,
+	          error );
+
+	if( result == -1 )
 	{
 		libcerror_error_set(
 		 error,
@@ -446,11 +448,13 @@ int libvmdk_extent_descriptor_get_utf8_filename(
 		return( -1 );
 	}
 #endif
-	if( libvmdk_extent_values_get_utf8_filename(
-	     internal_extent_descriptor->extent_values,
-	     utf8_string,
-	     utf8_string_size,
-	     error ) != 1 )
+	result = libvmdk_extent_values_get_utf8_filename(
+	          internal_extent_descriptor->extent_values,
+	          utf8_string,
+	          utf8_string_size,
+	          error );
+
+	if( result == -1 )
 	{
 		libcerror_error_set(
 		 error,
@@ -520,10 +524,12 @@ int libvmdk_extent_descriptor_get_utf16_filename_size(
 		return( -1 );
 	}
 #endif
-	if( libvmdk_extent_values_get_utf16_filename_size(
-	     internal_extent_descriptor->extent_values,
-	     utf16_string_size,
-	     error ) != 1 )
+	result = libvmdk_extent_values_get_utf16_filename_size(
+	          internal_extent_descriptor->extent_values,
+	          utf16_string_size,
+	          error );
+
+	if( result == -1 )
 	{
 		libcerror_error_set(
 		 error,
@@ -594,11 +600,13 @@ int libvmdk_extent_descriptor_get_utf16_filename(
 		return( -1 );
 	}
 #endif
-	if( libvmdk_extent_values_get_utf16_filename(
-	     internal_extent_descriptor->extent_values,
-	     utf16_string,
-	     utf16_string_size,
-	     error ) != 1 )
+	result = libvmdk_extent_values_get_utf16_filename(
+	          internal_extent_descriptor->extent_values,
+	          utf16_string,
+	          utf16_string_size,
+	          error );
+
+	if( result == -1 )
 	{
 		libcerror_error_set(
 		 error,

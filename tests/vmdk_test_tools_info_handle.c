@@ -22,7 +22,10 @@
 #include <common.h>
 #include <file_stream.h>
 #include <memory.h>
+#include <narrow_string.h>
+#include <system_string.h>
 #include <types.h>
+#include <wide_string.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
 #include <stdlib.h>
@@ -35,6 +38,72 @@
 
 #include "../vmdktools/info_handle.h"
 
+/* Helper to write a test descriptor file
+ * Returns 1 if successful or -1 on error
+ */
+static int vmdk_test_tools_info_handle_write_descriptor(
+            const char *filename,
+            const char *create_type,
+            const char *parent_cid,
+            const char *parent_filename,
+            const char *extents )
+{
+	FILE *file_stream = NULL;
+
+	file_stream = file_stream_open(
+	               filename,
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	if( file_stream == NULL )
+	{
+		return( -1 );
+	}
+	fprintf(
+	 file_stream,
+	 "# Disk DescriptorFile\n"
+	 "version=1\n"
+	 "CID=12345678\n"
+	 "parentCID=%s\n",
+	 parent_cid );
+
+	if( parent_filename != NULL )
+	{
+		fprintf(
+		 file_stream,
+		 "parentFileNameHint=\"%s\"\n",
+		 parent_filename );
+	}
+	fprintf(
+	 file_stream,
+	 "createType=\"%s\"\n"
+	 "\n"
+	 "# Extent description\n"
+	 "%s"
+	 "\n"
+	 "# The Disk Data Base\n"
+	 "#DDB\n"
+	 "\n"
+	 "ddb.virtualHWVersion = \"9\"\n",
+	 create_type,
+	 extents );
+
+	if( file_stream_close(
+	     file_stream ) != 0 )
+	{
+		return( -1 );
+	}
+	return( 1 );
+}
+
+/* Helper to remove a test file
+ */
+static void vmdk_test_tools_info_handle_remove_file(
+             const char *filename )
+{
+	remove(
+	 filename );
+}
+
 /* Tests the info_handle_initialize function
  * Returns 1 if successful or 0 if not
  */
@@ -46,7 +115,7 @@ int vmdk_test_tools_info_handle_initialize(
 	int result                      = 0;
 
 #if defined( HAVE_VMDK_TEST_MEMORY )
-	int number_of_malloc_fail_tests = 1;
+	int number_of_malloc_fail_tests = 2;
 	int number_of_memset_fail_tests = 1;
 	int test_number                 = 0;
 #endif
@@ -236,8 +305,9 @@ on_error:
 int vmdk_test_tools_info_handle_free(
      void )
 {
-	libcerror_error_t *error = NULL;
-	int result               = 0;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int result                 = 0;
 
 	/* Test error cases
 	 */
@@ -257,6 +327,21 @@ int vmdk_test_tools_info_handle_free(
 	libcerror_error_free(
 	 &error );
 
+	/* Test free of NULL pointer
+	 */
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
 	return( 1 );
 
 on_error:
@@ -265,6 +350,409 @@ on_error:
 		libcerror_error_free(
 		 &error );
 	}
+	return( 0 );
+}
+
+/* Tests the info_handle_signal_abort function
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_info_handle_signal_abort(
+     void )
+{
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int result                 = 0;
+
+	/* Test error cases
+	 */
+	result = info_handle_signal_abort(
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test regular case
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the info_handle_open_input, close and file_fprint functions
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_info_handle_file_fprint(
+     void )
+{
+	system_character_t *filenames[ 1 ];
+	const char *create_types[ 16 ] = {
+		"twoGbMaxExtentFlat",
+		"twoGbMaxExtentSparse",
+		"custom",
+		"fullDevice",
+		"partitionedDevice",
+		"monolithicFlat",
+		"monolithicSparse",
+		"streamOptimized",
+		"vmfs",
+		"vmfsPreallocated",
+		"vmfsEagerZeroedThick",
+		"vmfsRaw",
+		"vmfsRawDeviceMap",
+		"vmfsPassthroughRawDeviceMap",
+		"vmfsSparse",
+		"vmfsThin"
+	};
+
+	const char *all_extents    =
+		"RW 8 FLAT \"flat.vmdk\" 0\n"
+		"RDONLY 8 SPARSE \"sparse.vmdk\"\n"
+		"NOACCESS 8 VMFS \"vmfs.vmdk\"\n"
+		"RW 8 VMFSSPARSE \"vmfssparse.vmdk\"\n"
+		"RW 8 VMFSRAW \"vmfsraw.vmdk\"\n"
+		"RW 8 VMFSRDM \"vmfsrdm.vmdk\"\n"
+		"RW 8 ZERO\n";
+	FILE *file_stream          = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int result                 = 0;
+	int type_index             = 0;
+
+	/* Initialize test
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream = file_stream_open(
+	               "vmdk_test_tools_info_handle.log",
+	               FILE_STREAM_OPEN_WRITE );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	info_handle->notify_stream = file_stream;
+
+	/* Test error cases
+	 */
+	filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_ih.vmdk" );
+
+	result = info_handle_open_input(
+	          NULL,
+	          filenames,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_open_input(
+	          info_handle,
+	          NULL,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_open_input(
+	          info_handle,
+	          filenames,
+	          0,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_open_input(
+	          info_handle,
+	          filenames,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_close(
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_close(
+	          info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_file_fprint(
+	          NULL,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test all disk types and extent types
+	 */
+	for( type_index = 0;
+	     type_index < 16;
+	     type_index++ )
+	{
+		result = vmdk_test_tools_info_handle_write_descriptor(
+		          "vmdk_test_ih.vmdk",
+		          create_types[ type_index ],
+		          ( type_index == 0 ) ? "abcdef01" : "ffffffff",
+		          ( type_index == 0 ) ? "parent.vmdk" : NULL,
+		          ( type_index == 0 ) ? all_extents : "RW 8 FLAT \"flat.vmdk\" 0\n" );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = info_handle_open_input(
+		          info_handle,
+		          filenames,
+		          1,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = info_handle_file_fprint(
+		          info_handle,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = info_handle_close(
+		          info_handle,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+#if defined( HAVE_VMDK_TEST_MEMORY )
+	/* Test info_handle_file_fprint with malloc failing on descriptor with parent and extents
+	 */
+	result = vmdk_test_tools_info_handle_write_descriptor(
+	          "vmdk_test_ih.vmdk",
+	          "twoGbMaxExtentFlat",
+	          "abcdef01",
+	          "parent.vmdk",
+	          all_extents );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_open_input(
+	          info_handle,
+	          filenames,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( type_index = 0;
+	     type_index < 24;
+	     type_index++ )
+	{
+		vmdk_test_malloc_attempts_before_fail = type_index;
+
+		result = info_handle_file_fprint(
+		          info_handle,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	info_handle_close(
+	 info_handle,
+	 NULL );
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
+
+	/* Clean up
+	 */
+	info_handle->notify_stream = stdout;
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	vmdk_test_tools_info_handle_remove_file(
+	 "vmdk_test_ih.vmdk" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle->notify_stream = stdout;
+
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	vmdk_test_tools_info_handle_remove_file(
+	 "vmdk_test_ih.vmdk" );
+
 	return( 0 );
 }
 
@@ -291,9 +779,16 @@ int main(
 	 "info_handle_free",
 	 vmdk_test_tools_info_handle_free );
 
+	VMDK_TEST_RUN(
+	 "info_handle_signal_abort",
+	 vmdk_test_tools_info_handle_signal_abort );
+
+	VMDK_TEST_RUN(
+	 "info_handle_file_fprint",
+	 vmdk_test_tools_info_handle_file_fprint );
+
 	return( EXIT_SUCCESS );
 
 on_error:
 	return( EXIT_FAILURE );
 }
-
