@@ -49,6 +49,24 @@
 #include "../vmdktools/mount_fuse.h"
 #include "../vmdktools/mount_handle.h"
 
+/* The names of the members of mount_fuse_stat_t
+ */
+#if defined( __APPLE__ ) && defined( FUSE_DARWIN_ENABLE_EXTENSIONS ) && FUSE_DARWIN_ENABLE_EXTENSIONS == 1
+#define VMDK_TEST_STAT_SIZE	size
+#define VMDK_TEST_STAT_MODE	mode
+#define VMDK_TEST_STAT_NLINK	nlink
+#define VMDK_TEST_STAT_ATIME	atimespec.tv_sec
+#define VMDK_TEST_STAT_CTIME	ctimespec.tv_sec
+#define VMDK_TEST_STAT_MTIME	mtimespec.tv_sec
+#else
+#define VMDK_TEST_STAT_SIZE	st_size
+#define VMDK_TEST_STAT_MODE	st_mode
+#define VMDK_TEST_STAT_NLINK	st_nlink
+#define VMDK_TEST_STAT_ATIME	st_atime
+#define VMDK_TEST_STAT_CTIME	st_ctime
+#define VMDK_TEST_STAT_MTIME	st_mtime
+#endif
+
 /* The mount handle used by the mount_fuse functions
  */
 mount_handle_t *vmdkmount_mount_handle = NULL;
@@ -130,8 +148,8 @@ static int vmdk_test_tools_mount_fuse_filler(
 	 name_length );
 
 	directory->names[ entry_index ][ name_length ] = 0;
-	directory->sizes[ entry_index ]       = (uint64_t) stat_info->st_size;
-	directory->file_modes[ entry_index ]  = (uint32_t) stat_info->st_mode;
+	directory->sizes[ entry_index ]       = (uint64_t) stat_info->VMDK_TEST_STAT_SIZE;
+	directory->file_modes[ entry_index ]  = (uint32_t) stat_info->VMDK_TEST_STAT_MODE;
 
 	directory->number_of_entries += 1;
 
@@ -385,32 +403,32 @@ int vmdk_test_tools_mount_fuse_set_stat_info(
 
 	VMDK_TEST_ASSERT_EQUAL_INT64(
 	 "stat_info.st_size",
-	 (int64_t) stat_info.st_size,
+	 (int64_t) stat_info.VMDK_TEST_STAT_SIZE,
 	 (int64_t) 4096 );
 
 	VMDK_TEST_ASSERT_EQUAL_UINT32(
 	 "stat_info.st_mode",
-	 (uint32_t) stat_info.st_mode,
+	 (uint32_t) stat_info.VMDK_TEST_STAT_MODE,
 	 (uint32_t) 0x8124 );
 
 	VMDK_TEST_ASSERT_EQUAL_INT(
 	 "stat_info.st_nlink",
-	 (int) stat_info.st_nlink,
+	 (int) stat_info.VMDK_TEST_STAT_NLINK,
 	 1 );
 
 	VMDK_TEST_ASSERT_EQUAL_INT64(
 	 "stat_info.st_atime",
-	 (int64_t) stat_info.st_atime,
+	 (int64_t) stat_info.VMDK_TEST_STAT_ATIME,
 	 (int64_t) 1 );
 
 	VMDK_TEST_ASSERT_EQUAL_INT64(
 	 "stat_info.st_ctime",
-	 (int64_t) stat_info.st_ctime,
+	 (int64_t) stat_info.VMDK_TEST_STAT_CTIME,
 	 (int64_t) 2 );
 
 	VMDK_TEST_ASSERT_EQUAL_INT64(
 	 "stat_info.st_mtime",
-	 (int64_t) stat_info.st_mtime,
+	 (int64_t) stat_info.VMDK_TEST_STAT_MTIME,
 	 (int64_t) 3 );
 
 #if defined( STAT_HAVE_NSEC )
@@ -448,7 +466,7 @@ int vmdk_test_tools_mount_fuse_set_stat_info(
 
 	VMDK_TEST_ASSERT_EQUAL_INT(
 	 "stat_info.st_nlink",
-	 (int) stat_info.st_nlink,
+	 (int) stat_info.VMDK_TEST_STAT_NLINK,
 	 2 );
 
 	/* Test error cases
@@ -1493,12 +1511,12 @@ int vmdk_test_tools_mount_fuse_getattr(
 
 	VMDK_TEST_ASSERT_EQUAL_UINT32(
 	 "stat_info.st_mode",
-	 (uint32_t) stat_info.st_mode,
+	 (uint32_t) stat_info.VMDK_TEST_STAT_MODE,
 	 (uint32_t) ( S_IFDIR | 0555 ) );
 
 	VMDK_TEST_ASSERT_EQUAL_INT(
 	 "stat_info.st_nlink",
-	 (int) stat_info.st_nlink,
+	 (int) stat_info.VMDK_TEST_STAT_NLINK,
 	 2 );
 
 	result = VMDK_TEST_MOUNT_FUSE_GETATTR(
@@ -1512,12 +1530,12 @@ int vmdk_test_tools_mount_fuse_getattr(
 
 	VMDK_TEST_ASSERT_EQUAL_UINT32(
 	 "stat_info.st_mode",
-	 (uint32_t) stat_info.st_mode,
+	 (uint32_t) stat_info.VMDK_TEST_STAT_MODE,
 	 (uint32_t) ( S_IFREG | 0444 ) );
 
 	VMDK_TEST_ASSERT_EQUAL_INT64(
 	 "stat_info.st_size",
-	 (int64_t) stat_info.st_size,
+	 (int64_t) stat_info.VMDK_TEST_STAT_SIZE,
 	 (int64_t) 4096 );
 
 	/* Test error cases
