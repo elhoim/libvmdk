@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <narrow_string.h>
 #include <types.h>
 
@@ -35,6 +36,7 @@
 #include "vmdk_test_unused.h"
 
 #include "../libvmdk/libvmdk_extent_values.h"
+#include "../libvmdk/libvmdk_libuna.h"
 
 uint8_t vmdk_test_extent_values_data1[ 32 ] = {
 	0x52, 0x57, 0x20, 0x31, 0x36, 0x37, 0x37, 0x37, 0x32, 0x31, 0x36, 0x20, 0x53, 0x50, 0x41, 0x52,
@@ -1913,6 +1915,167 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvmdk_extent_values functions with invalid values and a filename in a codepage
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_extent_values_invalid_values_and_codepage(
+     void )
+{
+	uint8_t codepage_filename[ 5 ] = { 'c', 'a', 'f', 0xe9, 0 };
+	uint8_t utf8_filename[ 16 ];
+	uint16_t utf16_filename[ 16 ];
+
+	const char *extent_line                = "RW 8 FLAT \"a.vmdk\" 0";
+	libcerror_error_t *error               = NULL;
+	libvmdk_extent_values_t *extent_values = NULL;
+	size_t string_size                     = 0;
+	int result                             = 0;
+	int test_number                        = 0;
+
+	result = libvmdk_extent_values_initialize(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test a value string that is missing, too small or exceeds the maximum
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		result = libvmdk_extent_values_read(
+		          extent_values,
+		          ( test_number == 0 ) ? NULL : extent_line,
+		          ( test_number == 1 ) ? 9 : ( ( test_number == 2 ) ? (size_t) SSIZE_MAX + 1 : 22 ),
+		          0,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test a filename stored in the Windows 1252 codepage
+	 */
+	extent_values->filename = (uint8_t *) memory_allocate(
+	                                       sizeof( uint8_t ) * 5 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "extent_values->filename",
+	 extent_values->filename );
+
+	memory_copy(
+	 extent_values->filename,
+	 codepage_filename,
+	 5 );
+
+	extent_values->filename_size     = 5;
+	extent_values->filename_encoding = LIBUNA_CODEPAGE_WINDOWS_1252;
+
+	result = libvmdk_extent_values_get_utf8_filename_size(
+	          extent_values,
+	          &string_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "string_size",
+	 string_size,
+	 (size_t) 6 );
+
+	result = libvmdk_extent_values_get_utf8_filename(
+	          extent_values,
+	          utf8_filename,
+	          16,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = memory_compare(
+	          utf8_filename,
+	          "caf\xc3\xa9",
+	          6 );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libvmdk_extent_values_get_utf16_filename_size(
+	          extent_values,
+	          &string_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "string_size",
+	 string_size,
+	 (size_t) 5 );
+
+	result = libvmdk_extent_values_get_utf16_filename(
+	          extent_values,
+	          utf16_filename,
+	          16,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_UINT16(
+	 "utf16_filename[ 3 ]",
+	 utf16_filename[ 3 ],
+	 (uint16_t) 0x00e9 );
+
+	result = libvmdk_extent_values_free(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extent_values != NULL )
+	{
+		libvmdk_extent_values_free(
+		 &extent_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 /* The main program
@@ -1959,6 +2122,10 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_extent_values_set_alternate_filename",
 	 vmdk_test_extent_values_set_alternate_filename );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_extent_values_invalid_values_and_codepage",
+	 vmdk_test_extent_values_invalid_values_and_codepage );
 
 #if defined( HAVE_WIDE_CHARACTER_TYPE )
 

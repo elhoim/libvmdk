@@ -18,6 +18,7 @@ AM_CPPFLAGS = \
 	@LIBFVALUE_CPPFLAGS@ \
 	@ZLIB_CPPFLAGS@ \
 	@PTHREAD_CPPFLAGS@ \
+	@LIBFUSE_CPPFLAGS@ \
 	@LIBVMDK_DLL_IMPORT@
 
 BUILT_SOURCES = package.m4
@@ -60,9 +61,12 @@ check_PROGRAMS = \
 	vmdk_test_tools_info_handle \
 	vmdk_test_tools_mount_file_entry \
 	vmdk_test_tools_mount_file_system \
+	vmdk_test_tools_mount_fuse \
 	vmdk_test_tools_mount_handle \
 	vmdk_test_tools_output \
-	vmdk_test_tools_signal
+	vmdk_test_tools_signal \
+	vmdk_test_tools_vmdkinfo \
+	vmdk_test_tools_vmdkmount
 
 vmdk_test_bit_stream_SOURCES = \
 	vmdk_test_bit_stream.c \
@@ -136,6 +140,7 @@ vmdk_test_descriptor_file_SOURCES = \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_unused.h
 
 vmdk_test_descriptor_file_LDADD = \
@@ -167,6 +172,7 @@ vmdk_test_extent_descriptor_SOURCES = \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_unused.h
 
 vmdk_test_extent_descriptor_LDADD = \
@@ -180,6 +186,7 @@ vmdk_test_extent_file_SOURCES = \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_unused.h
 
 vmdk_test_extent_file_LDADD = \
@@ -206,6 +213,7 @@ vmdk_test_extent_table_SOURCES = \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_unused.h
 
 vmdk_test_extent_table_LDADD = \
@@ -316,6 +324,7 @@ vmdk_test_handle_SOURCES = \
 	vmdk_test_getopt.c vmdk_test_getopt.h \
 	vmdk_test_handle.c \
 	vmdk_test_libbfio.h \
+	vmdk_test_libc.c vmdk_test_libc.h \
 	vmdk_test_libcerror.h \
 	vmdk_test_libclocale.h \
 	vmdk_test_libcnotify.h \
@@ -323,6 +332,7 @@ vmdk_test_handle_SOURCES = \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_unused.h
 
 vmdk_test_handle_LDADD = \
@@ -364,6 +374,7 @@ vmdk_test_io_handle_LDADD = \
 	@LIBCERROR_LIBADD@
 
 vmdk_test_notify_SOURCES = \
+	vmdk_test_libc.c vmdk_test_libc.h \
 	vmdk_test_libcerror.h \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
@@ -385,6 +396,7 @@ vmdk_test_support_SOURCES = \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_support.c \
 	vmdk_test_unused.h
 
@@ -413,6 +425,7 @@ vmdk_test_system_string_LDADD = \
 
 vmdk_test_tools_byte_size_string_SOURCES = \
 	../vmdktools/byte_size_string.c ../vmdktools/byte_size_string.h \
+	vmdk_test_libc.c vmdk_test_libc.h \
 	vmdk_test_libcerror.h \
 	vmdk_test_macros.h \
 	vmdk_test_tools_byte_size_string.c \
@@ -437,14 +450,17 @@ vmdk_test_tools_getopt_LDADD = \
 vmdk_test_tools_info_handle_SOURCES = \
 	../vmdktools/byte_size_string.c ../vmdktools/byte_size_string.h \
 	../vmdktools/info_handle.c ../vmdktools/info_handle.h \
+	vmdk_test_libc.c vmdk_test_libc.h \
 	vmdk_test_libcerror.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_tools_info_handle.c \
 	vmdk_test_unused.h
 
 vmdk_test_tools_info_handle_LDADD = \
 	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
 	../libvmdk/libvmdk.la \
 	@LIBCERROR_LIBADD@
 
@@ -465,14 +481,38 @@ vmdk_test_tools_mount_file_entry_LDADD = \
 
 vmdk_test_tools_mount_file_system_SOURCES = \
 	../vmdktools/mount_file_system.c ../vmdktools/mount_file_system.h \
+	vmdk_test_libc.c vmdk_test_libc.h \
 	vmdk_test_libcerror.h \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_tools_mount_file_system.c \
 	vmdk_test_unused.h
 
 vmdk_test_tools_mount_file_system_LDADD = \
+	@LIBCDATA_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCERROR_LIBADD@
+
+vmdk_test_tools_mount_fuse_SOURCES = \
+	../vmdktools/mount_file_entry.c ../vmdktools/mount_file_entry.h \
+	../vmdktools/mount_file_system.c ../vmdktools/mount_file_system.h \
+	../vmdktools/mount_fuse.c ../vmdktools/mount_fuse.h \
+	../vmdktools/mount_handle.c ../vmdktools/mount_handle.h \
+	vmdk_test_libcerror.h \
+	vmdk_test_libvmdk.h \
+	vmdk_test_macros.h \
+	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_tools_mount_fuse.c \
+	vmdk_test_unused.h
+
+vmdk_test_tools_mount_fuse_LDADD = \
+	@LIBCPATH_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libvmdk/libvmdk.la \
 	@LIBCERROR_LIBADD@
@@ -485,6 +525,7 @@ vmdk_test_tools_mount_handle_SOURCES = \
 	vmdk_test_libvmdk.h \
 	vmdk_test_macros.h \
 	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
 	vmdk_test_tools_mount_handle.c \
 	vmdk_test_unused.h
 
@@ -500,6 +541,7 @@ vmdk_test_tools_mount_handle_LDADD = \
 
 vmdk_test_tools_output_SOURCES = \
 	../vmdktools/vmdktools_output.c ../vmdktools/vmdktools_output.h \
+	vmdk_test_libc.c vmdk_test_libc.h \
 	vmdk_test_libcerror.h \
 	vmdk_test_macros.h \
 	vmdk_test_tools_output.c \
@@ -512,6 +554,7 @@ vmdk_test_tools_output_LDADD = \
 
 vmdk_test_tools_signal_SOURCES = \
 	../vmdktools/vmdktools_signal.c ../vmdktools/vmdktools_signal.h \
+	vmdk_test_libc.c vmdk_test_libc.h \
 	vmdk_test_libcerror.h \
 	vmdk_test_macros.h \
 	vmdk_test_tools_signal.c \
@@ -520,6 +563,56 @@ vmdk_test_tools_signal_SOURCES = \
 vmdk_test_tools_signal_LDADD = \
 	../libvmdk/libvmdk.la \
 	@LIBCERROR_LIBADD@
+
+vmdk_test_tools_vmdkinfo_SOURCES = \
+	../vmdktools/byte_size_string.c ../vmdktools/byte_size_string.h \
+	../vmdktools/info_handle.c ../vmdktools/info_handle.h \
+	../vmdktools/vmdktools_getopt.c ../vmdktools/vmdktools_getopt.h \
+	../vmdktools/vmdktools_output.c ../vmdktools/vmdktools_output.h \
+	../vmdktools/vmdktools_signal.c ../vmdktools/vmdktools_signal.h \
+	vmdk_test_libc.c vmdk_test_libc.h \
+	vmdk_test_libcerror.h \
+	vmdk_test_libvmdk.h \
+	vmdk_test_macros.h \
+	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
+	vmdk_test_tools_vmdkinfo.c \
+	vmdk_test_unused.h
+
+vmdk_test_tools_vmdkinfo_LDADD = \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@
+
+vmdk_test_tools_vmdkmount_SOURCES = \
+	../vmdktools/mount_file_entry.c ../vmdktools/mount_file_entry.h \
+	../vmdktools/mount_file_system.c ../vmdktools/mount_file_system.h \
+	../vmdktools/mount_fuse.c ../vmdktools/mount_fuse.h \
+	../vmdktools/mount_handle.c ../vmdktools/mount_handle.h \
+	../vmdktools/vmdktools_getopt.c ../vmdktools/vmdktools_getopt.h \
+	../vmdktools/vmdktools_output.c ../vmdktools/vmdktools_output.h \
+	../vmdktools/vmdktools_signal.c ../vmdktools/vmdktools_signal.h \
+	vmdk_test_libc.c vmdk_test_libc.h \
+	vmdk_test_libcerror.h \
+	vmdk_test_libvmdk.h \
+	vmdk_test_macros.h \
+	vmdk_test_memory.c vmdk_test_memory.h \
+	vmdk_test_rwlock.c vmdk_test_rwlock.h \
+	vmdk_test_tools_vmdkmount.c \
+	vmdk_test_unused.h
+
+vmdk_test_tools_vmdkmount_LDADD = \
+	@LIBCPATH_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libvmdk/libvmdk.la \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@
 
 AUTOM4TE = autom4te
 AUTOTEST = $(AUTOM4TE) --language=autotest

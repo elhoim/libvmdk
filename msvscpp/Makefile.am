@@ -35,6 +35,7 @@ MSVSCPP_FILES = \
 	vmdk_test_tools_info_handle/vmdk_test_tools_info_handle.vcproj \
 	vmdk_test_tools_output/vmdk_test_tools_output.vcproj \
 	vmdk_test_tools_signal/vmdk_test_tools_signal.vcproj \
+	vmdk_test_tools_vmdkinfo/vmdk_test_tools_vmdkinfo.vcproj \
 	vmdkinfo/vmdkinfo.vcproj \
 	vmdkmount/vmdkmount.vcproj \
 	zlib/zlib.vcproj \

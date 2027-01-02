@@ -1,6 +1,6 @@
 # Tests tools functions and types.
 
-$ToolsTests = "info_handle output signal"
+$ToolsTests = "info_handle output signal vmdkinfo"
 $OptionSets = "" -split " "
 
 . .\test_functions.ps1

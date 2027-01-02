@@ -36,6 +36,7 @@
 #endif
 
 #include "vmdk_test_libcerror.h"
+#include "vmdk_test_libc.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_unused.h"
 
@@ -338,6 +339,72 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+/* Tests the vmdktools_output_initialize function with setvbuf failing
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_output_initialize_setvbuf_failures(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	/* Test setvbuf of stdout failing
+	 */
+	vmdk_test_setvbuf_attempts_before_fail = 0;
+
+	result = vmdktools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test setvbuf of stderr failing
+	 */
+	vmdk_test_setvbuf_attempts_before_fail = 1;
+
+	result = vmdktools_output_initialize(
+	          _IONBF,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	vmdk_test_setvbuf_attempts_before_fail = -1;
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_VMDK_TEST_LIBC ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -364,6 +431,14 @@ int main(
 	VMDK_TEST_RUN(
 	 "vmdktools_output_version_fprint",
 	 vmdk_test_tools_output_version_fprint );
+
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+	VMDK_TEST_RUN(
+	 "vmdktools_output_initialize_setvbuf_failures",
+	 vmdk_test_tools_output_initialize_setvbuf_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

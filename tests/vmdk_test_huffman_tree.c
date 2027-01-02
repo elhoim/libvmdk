@@ -935,6 +935,151 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvmdk_huffman_tree functions with values at the limits
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_huffman_tree_limits(
+     void )
+{
+	uint8_t code_size_array[ 4 ] = { 0, 0, 0, 0 };
+
+	libcerror_error_t *error             = NULL;
+	libvmdk_huffman_tree_t *huffman_tree = NULL;
+	int result                           = 0;
+	int test_number                      = 0;
+
+	/* Test libvmdk_huffman_tree_initialize with a number of symbols or maximum code size out of bounds
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		result = libvmdk_huffman_tree_initialize(
+		          &huffman_tree,
+		          ( test_number == 0 ) ? -1 : ( ( test_number == 1 ) ? 1025 : 4 ),
+		          ( test_number == 2 ) ? 33 : 15,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "huffman_tree",
+		 huffman_tree );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libvmdk_huffman_tree_initialize(
+	          &huffman_tree,
+	          4,
+	          2,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Code sizes that are all 0 result in an empty tree
+	 */
+	result = libvmdk_huffman_tree_build(
+	          huffman_tree,
+	          code_size_array,
+	          4,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test a code size that exceeds the maximum code size, an over-subscribed set of code sizes
+	 * and a set of code sizes that is over-subscribed by a single code
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		code_size_array[ 0 ] = ( test_number == 0 ) ? 3 : 1;
+		code_size_array[ 1 ] = ( test_number == 2 ) ? 2 : 1;
+		code_size_array[ 2 ] = ( test_number == 2 ) ? 2 : 1;
+		code_size_array[ 3 ] = ( test_number == 2 ) ? 2 : 0;
+
+		result = libvmdk_huffman_tree_build(
+		          huffman_tree,
+		          code_size_array,
+		          4,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test with a maximum code size of 0
+	 */
+	huffman_tree->maximum_code_size = 0;
+
+	result = libvmdk_huffman_tree_build(
+	          huffman_tree,
+	          code_size_array,
+	          4,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	huffman_tree->maximum_code_size = 2;
+
+	result = libvmdk_huffman_tree_free(
+	          &huffman_tree,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( huffman_tree != NULL )
+	{
+		libvmdk_huffman_tree_free(
+		 &huffman_tree,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 /* The main program
@@ -969,6 +1114,10 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_huffman_tree_get_symbol_from_bit_stream",
 	 vmdk_test_huffman_tree_get_symbol_from_bit_stream );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_huffman_tree_limits",
+	 vmdk_test_huffman_tree_limits );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 

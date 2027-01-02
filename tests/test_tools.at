@@ -281,7 +281,7 @@ SETUP_HELPER_FUNCTIONS
 
 RUN_TEST_BINARIES(
   [SKIP_TOOLS_TESTS],
-  [tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_output tools_signal])
+  [tools_byte_size_string tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_output tools_signal tools_vmdkinfo tools_vmdkmount])
 
 RUN_TEST_VMDKTOOL_AND_COMPARE_STDOUT(
   [vmdkinfo],
@@ -395,3 +395,91 @@ RUN_TEST_VMDKTOOL_ONLY_STATUS(
   [-v],
   [0],
   test_inputs_vmdkinfo)
+
+dnl Tests the tools main functions with a generated descriptor file.
+AT_SETUP([vmdkinfo with generated source])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+AT_DATA(
+  [source.vmdk],
+  [[# Disk DescriptorFile
+version=1
+CID=12345678
+parentCID=ffffffff
+createType="monolithicFlat"
+
+# Extent description
+RW 2048 FLAT "source-flat.vmdk" 0
+
+# The Disk Data Base
+#DDB
+]])
+
+AT_CHECK(
+  [ath_fn_run_vmdktools_binary vmdkinfo source.vmdk],
+  [0],
+  [stdout],
+  [ignore])
+
+AT_CHECK(
+  [grep "Disk type.*Monolithic flat" stdout && grep "Media size.*1048576 bytes" stdout && grep "Content identifier.*0x12345678" stdout],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([vmdkmount without mount point])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+AT_CHECK(
+  [ath_fn_run_vmdktools_binary vmdkmount source.vmdk],
+  [1],
+  [ignore],
+  [stderr])
+
+AT_CHECK(
+  [grep "Missing mount point" stderr],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([vmdkmount with unsupported disk type])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+AT_DATA(
+  [source.vmdk],
+  [[# Disk DescriptorFile
+version=1
+CID=12345678
+parentCID=ffffffff
+createType="custom"
+
+# Extent description
+RW 2048 FLAT "source-flat.vmdk" 0
+
+# The Disk Data Base
+#DDB
+]])
+
+AT_CHECK(
+  [ath_fn_run_vmdktools_binary vmdkmount source.vmdk mount_point],
+  [1],
+  [ignore],
+  [stderr])
+
+AT_CHECK(
+  [grep "Unsupported disk type" stderr],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP

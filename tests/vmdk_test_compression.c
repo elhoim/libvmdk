@@ -929,6 +929,45 @@ int vmdk_test_decompress_data(
 	 &error );
 #endif
 
+#if defined( HAVE_VMDK_TEST_MEMORY ) && ( ( defined( HAVE_ZLIB ) && defined( HAVE_ZLIB_UNCOMPRESS ) ) || defined( ZLIB_DLL ) )
+
+	/* Test libvmdk_decompress_data with malloc failing in zlib
+	 */
+	vmdk_test_malloc_attempts_before_fail = 0;
+	uncompressed_data_size                = 8192;
+
+	result = libvmdk_decompress_data(
+	          vmdk_test_compression_deflate_compressed_data1,
+	          2627,
+	          LIBVMDK_COMPRESSION_METHOD_DEFLATE,
+	          uncompressed_data,
+	          &uncompressed_data_size,
+	          &error );
+
+	if( vmdk_test_malloc_attempts_before_fail != -1 )
+	{
+		vmdk_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		VMDK_TEST_ASSERT_EQUAL_SIZE(
+		 "uncompressed_data_size",
+		 uncompressed_data_size,
+		 (size_t) 0 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif
 	return( 1 );
 
 on_error:

@@ -35,10 +35,12 @@
 #include "vmdk_test_libvmdk.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_memory.h"
+#include "vmdk_test_rwlock.h"
 #include "vmdk_test_unused.h"
 
 #include "../vmdktools/mount_file_entry.h"
 #include "../vmdktools/mount_handle.h"
+#include "../vmdktools/mount_file_system.h"
 
 /* Helper to write a test fixture file
  * Returns 1 if successful or -1 on error
@@ -1658,6 +1660,554 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+
+/* Tests the mount_handle_open function with each of the lock functions of the library failing
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_mount_handle_lock_failures(
+     void )
+{
+	uint8_t extent_data[ 4096 ];
+	system_character_t *filenames[ 1 ];
+
+	const char *parent_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=12345678\n"
+		"parentCID=ffffffff\n"
+		"createType=\"twoGbMaxExtentFlat\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_mh_lock_data.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n";
+	const char *child_descriptor  =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=87654321\n"
+		"parentCID=12345678\n"
+		"parentFileNameHint=\"vmdk_test_mh_lock_parent.vmdk\"\n"
+		"createType=\"twoGbMaxExtentFlat\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_mh_lock_data.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n";
+	const char *custom_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=12345678\n"
+		"parentCID=ffffffff\n"
+		"createType=\"custom\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_mh_lock_data.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n";
+	const char *child_custom_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=87654321\n"
+		"parentCID=12345678\n"
+		"parentFileNameHint=\"vmdk_test_mh_lock_custom.vmdk\"\n"
+		"createType=\"twoGbMaxExtentFlat\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_mh_lock_data.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n";
+	libcerror_error_t *error     = NULL;
+	mount_handle_t *mount_handle = NULL;
+	int *attempts_before_fail    = NULL;
+	int image_index              = 0;
+	int lock_function_index      = 0;
+	int open_consumed_failure    = 0;
+	int result                   = 0;
+	int test_number              = 0;
+
+	memory_set(
+	 extent_data,
+	 0,
+	 4096 );
+
+	result = vmdk_test_tools_mount_handle_write_file(
+	          "vmdk_test_mh_lock_data.vmdk",
+	          extent_data,
+	          4096 );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vmdk_test_tools_mount_handle_write_file(
+	          "vmdk_test_mh_lock_parent.vmdk",
+	          (const uint8_t *) parent_descriptor,
+	          narrow_string_length(
+	           parent_descriptor ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vmdk_test_tools_mount_handle_write_file(
+	          "vmdk_test_mh_lock_child.vmdk",
+	          (const uint8_t *) child_descriptor,
+	          narrow_string_length(
+	           child_descriptor ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vmdk_test_tools_mount_handle_write_file(
+	          "vmdk_test_mh_lock_custom.vmdk",
+	          (const uint8_t *) custom_descriptor,
+	          narrow_string_length(
+	           custom_descriptor ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vmdk_test_tools_mount_handle_write_file(
+	          "vmdk_test_mh_lock_child_custom.vmdk",
+	          (const uint8_t *) child_custom_descriptor,
+	          narrow_string_length(
+	           child_custom_descriptor ) );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Open an image with a parent, one with an unsupported disk type
+	 * and one with a parent of an unsupported disk type
+	 */
+	for( image_index = 0;
+	     image_index < 3;
+	     image_index++ )
+	{
+		filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_mh_lock_child.vmdk" );
+
+		if( image_index == 1 )
+		{
+			filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_mh_lock_custom.vmdk" );
+		}
+		else if( image_index == 2 )
+		{
+			filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_mh_lock_child_custom.vmdk" );
+		}
+		for( lock_function_index = 0;
+		     lock_function_index < 4;
+		     lock_function_index++ )
+		{
+			attempts_before_fail = &vmdk_test_pthread_rwlock_rdlock_attempts_before_fail;
+
+			if( lock_function_index == 1 )
+			{
+				attempts_before_fail = &vmdk_test_pthread_rwlock_wrlock_attempts_before_fail;
+			}
+			else if( lock_function_index == 2 )
+			{
+				attempts_before_fail = &vmdk_test_pthread_rwlock_unlock_attempts_before_fail;
+			}
+			else if( lock_function_index == 3 )
+			{
+				attempts_before_fail = &vmdk_test_pthread_rwlock_destroy_attempts_before_fail;
+			}
+			for( test_number = 0;
+			     test_number < 256;
+			     test_number++ )
+			{
+				result = mount_handle_initialize(
+				          &mount_handle,
+				          &error );
+
+				VMDK_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				*attempts_before_fail = test_number;
+
+				result = mount_handle_open(
+				          mount_handle,
+				          filenames,
+				          1,
+				          &error );
+
+				if( error != NULL )
+				{
+					VMDK_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 -1 );
+
+					libcerror_error_free(
+					 &error );
+				}
+				else
+				{
+					VMDK_TEST_ASSERT_NOT_EQUAL_INT(
+					 "result",
+					 result,
+					 -1 );
+				}
+				open_consumed_failure = ( *attempts_before_fail == -1 );
+
+				*attempts_before_fail = -1;
+
+				mount_handle_close(
+				 mount_handle,
+				 NULL );
+				mount_handle_free(
+				 &mount_handle,
+				 NULL );
+
+				if( open_consumed_failure == 0 )
+				{
+					break;
+				}
+			}
+			VMDK_TEST_ASSERT_LESS_THAN_INT(
+			 "test_number",
+			 test_number,
+			 256 );
+		}
+	}
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_child_custom.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_custom.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_child.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_parent.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_data.vmdk" );
+
+	return( 1 );
+
+on_error:
+	if( attempts_before_fail != NULL )
+	{
+		*attempts_before_fail = -1;
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_child_custom.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_custom.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_child.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_parent.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_lock_data.vmdk" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_VMDK_TEST_RWLOCK ) */
+
+/* Tests the mount_handle functions with a handles array that is missing and other unusual states
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_mount_handle_unusual_states(
+     void )
+{
+	uint8_t extent_data[ 4096 ];
+	system_character_t *filenames[ 1 ];
+
+	const char *parent_descriptor  =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=12345678\n"
+		"parentCID=ffffffff\n"
+		"createType=\"twoGbMaxExtentFlat\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_mh_state_data.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n";
+	const char *child_descriptor   =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=87654321\n"
+		"parentCID=12345678\n"
+		"parentFileNameHint=\"vmdk_test_mh_state.vmdk\"\n"
+		"createType=\"twoGbMaxExtentFlat\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_mh_state_data.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n";
+	const char *empty_hint_descriptor =
+		"# Disk DescriptorFile\n"
+		"version=1\n"
+		"CID=87654321\n"
+		"parentCID=12345678\n"
+		"parentFileNameHint=\"\"\n"
+		"createType=\"twoGbMaxExtentFlat\"\n"
+		"\n"
+		"# Extent description\n"
+		"RW 8 FLAT \"vmdk_test_mh_state_data.vmdk\" 0\n"
+		"\n"
+		"# The Disk Data Base\n"
+		"#DDB\n";
+	libcdata_array_t *handles_array = NULL;
+	libcerror_error_t *error        = NULL;
+	mount_handle_t *mount_handle    = NULL;
+	int result                      = 0;
+	int test_number                 = 0;
+
+	memory_set(
+	 extent_data,
+	 0,
+	 4096 );
+
+	if( ( vmdk_test_tools_mount_handle_write_file(
+	       "vmdk_test_mh_state_data.vmdk",
+	       extent_data,
+	       4096 ) != 1 )
+	 || ( vmdk_test_tools_mount_handle_write_file(
+	       "vmdk_test_mh_state.vmdk",
+	       (const uint8_t *) parent_descriptor,
+	       narrow_string_length(
+	        parent_descriptor ) ) != 1 )
+	 || ( vmdk_test_tools_mount_handle_write_file(
+	       "vmdk_test_mh_state_child.vmdk",
+	       (const uint8_t *) child_descriptor,
+	       narrow_string_length(
+	        child_descriptor ) ) != 1 )
+	 || ( vmdk_test_tools_mount_handle_write_file(
+	       "vmdk_test_mh_state_empty_hint.vmdk",
+	       (const uint8_t *) empty_hint_descriptor,
+	       narrow_string_length(
+	        empty_hint_descriptor ) ) != 1 ) )
+	{
+		goto on_error;
+	}
+	/* Test mount_handle_open with: a parent filename hint that is empty,
+	 * a basename that is already set, and a handles array that is missing
+	 * when appending the handle and when appending the parent handle
+	 */
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		result = mount_handle_initialize(
+		          &mount_handle,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		handles_array = mount_handle->file_system->handles_array;
+
+		if( test_number == 0 )
+		{
+			filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_mh_state_empty_hint.vmdk" );
+		}
+		else if( test_number == 1 )
+		{
+			result = mount_handle_set_basename(
+			          mount_handle,
+			          _SYSTEM_STRING( "." ),
+			          2,
+			          &error );
+
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+#if defined( WINAPI )
+			filenames[ 0 ] = _SYSTEM_STRING( ".\\vmdk_test_mh_state.vmdk" );
+#else
+			filenames[ 0 ] = _SYSTEM_STRING( "./vmdk_test_mh_state.vmdk" );
+#endif
+		}
+		else
+		{
+			mount_handle->file_system->handles_array = NULL;
+
+			filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_mh_state.vmdk" );
+
+			if( test_number == 3 )
+			{
+				filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_mh_state_child.vmdk" );
+			}
+		}
+		result = mount_handle_open(
+		          mount_handle,
+		          filenames,
+		          1,
+		          &error );
+
+		mount_handle->file_system->handles_array = handles_array;
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		mount_handle_close(
+		 mount_handle,
+		 NULL );
+
+		result = mount_handle_free(
+		          &mount_handle,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Test mount_handle_signal_abort and mount_handle_close with a handles array that is missing
+	 */
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_mh_state.vmdk" );
+
+	result = mount_handle_open(
+	          mount_handle,
+	          filenames,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	handles_array                            = mount_handle->file_system->handles_array;
+	mount_handle->file_system->handles_array = NULL;
+
+	result = mount_handle_signal_abort(
+	          mount_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	mount_handle->file_system->handles_array = handles_array;
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_state_empty_hint.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_state_child.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_state.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_state_data.vmdk" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		if( handles_array != NULL )
+		{
+			mount_handle->file_system->handles_array = handles_array;
+		}
+		mount_handle_close(
+		 mount_handle,
+		 NULL );
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_state_empty_hint.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_state_child.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_state.vmdk" );
+	vmdk_test_tools_mount_handle_remove_file(
+	 "vmdk_test_mh_state_data.vmdk" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1688,6 +2238,18 @@ int main(
 	VMDK_TEST_RUN(
 	 "mount_handle_open_and_close",
 	 vmdk_test_tools_mount_handle_open_and_close );
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+
+	VMDK_TEST_RUN(
+	 "mount_handle_lock_failures",
+	 vmdk_test_tools_mount_handle_lock_failures );
+
+#endif
+
+	VMDK_TEST_RUN(
+	 "mount_handle_unusual_states",
+	 vmdk_test_tools_mount_handle_unusual_states );
 
 	return( EXIT_SUCCESS );
 

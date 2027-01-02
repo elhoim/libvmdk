@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <narrow_string.h>
 #include <system_string.h>
 #include <types.h>
@@ -37,6 +38,7 @@
 #include "vmdk_test_libvmdk.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_memory.h"
+#include "vmdk_test_rwlock.h"
 #include "vmdk_test_unused.h"
 
 #if !defined( LIBVMDK_HAVE_BFIO )
@@ -713,6 +715,407 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvmdk_check_file_signature_file_io_handle function with the supported signatures
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_check_file_signature_variants(
+     void )
+{
+	uint8_t data[ 2048 ];
+
+	const char *signatures[ 4 ]      = { "KDMV", "COWD", "# Disk DescriptorFile\n", "# Disk Descriptorfail\n" };
+	int expected_results[ 4 ]        = { 1, 1, 1, 0 };
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		memory_set(
+		 data,
+		 0,
+		 2048 );
+
+		memory_copy(
+		 data,
+		 signatures[ test_number ],
+		 narrow_string_length(
+		  signatures[ test_number ] ) );
+
+		result = libbfio_memory_range_initialize(
+		          &file_io_handle,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libbfio_memory_range_set(
+		          file_io_handle,
+		          data,
+		          2048,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvmdk_check_file_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 expected_results[ test_number ] );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Values of the file IO handle functions used to test libvmdk_check_file_signature_file_io_handle
+ */
+static int vmdk_test_support_io_open_result  = 1;
+static int vmdk_test_support_io_close_result = 0;
+
+/* File IO handle open function that returns the configured value
+ */
+int vmdk_test_support_io_open(
+     intptr_t *io_handle VMDK_TEST_ATTRIBUTE_UNUSED,
+     int access_flags VMDK_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error )
+{
+	VMDK_TEST_UNREFERENCED_PARAMETER( io_handle )
+	VMDK_TEST_UNREFERENCED_PARAMETER( access_flags )
+
+	if( vmdk_test_support_io_open_result != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_OPEN_FAILED,
+		 "vmdk_test_support_io_open: unable to open." );
+	}
+	return( vmdk_test_support_io_open_result );
+}
+
+/* File IO handle close function that returns the configured value
+ */
+int vmdk_test_support_io_close(
+     intptr_t *io_handle VMDK_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error )
+{
+	VMDK_TEST_UNREFERENCED_PARAMETER( io_handle )
+
+	if( vmdk_test_support_io_close_result != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_CLOSE_FAILED,
+		 "vmdk_test_support_io_close: unable to close." );
+	}
+	return( vmdk_test_support_io_close_result );
+}
+
+/* File IO handle is open function
+ */
+int vmdk_test_support_io_is_open(
+     intptr_t *io_handle VMDK_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error VMDK_TEST_ATTRIBUTE_UNUSED )
+{
+	VMDK_TEST_UNREFERENCED_PARAMETER( io_handle )
+	VMDK_TEST_UNREFERENCED_PARAMETER( error )
+
+	return( 0 );
+}
+
+/* File IO handle read function that returns a sparse extent signature
+ */
+ssize_t vmdk_test_support_io_read(
+         intptr_t *io_handle VMDK_TEST_ATTRIBUTE_UNUSED,
+         uint8_t *buffer,
+         size_t size,
+         libcerror_error_t **error VMDK_TEST_ATTRIBUTE_UNUSED )
+{
+	VMDK_TEST_UNREFERENCED_PARAMETER( io_handle )
+	VMDK_TEST_UNREFERENCED_PARAMETER( error )
+
+	memory_set(
+	 buffer,
+	 0,
+	 size );
+
+	if( size >= 4 )
+	{
+		memory_copy(
+		 buffer,
+		 "KDMV",
+		 4 );
+	}
+	return( (ssize_t) size );
+}
+
+/* File IO handle seek offset function
+ */
+off64_t vmdk_test_support_io_seek_offset(
+         intptr_t *io_handle VMDK_TEST_ATTRIBUTE_UNUSED,
+         off64_t offset,
+         int whence VMDK_TEST_ATTRIBUTE_UNUSED,
+         libcerror_error_t **error VMDK_TEST_ATTRIBUTE_UNUSED )
+{
+	VMDK_TEST_UNREFERENCED_PARAMETER( io_handle )
+	VMDK_TEST_UNREFERENCED_PARAMETER( whence )
+	VMDK_TEST_UNREFERENCED_PARAMETER( error )
+
+	return( offset );
+}
+
+/* Tests the libvmdk_check_file_signature functions with a file that cannot be read
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_check_file_signature_failures(
+     void )
+{
+	uint8_t data[ 1 ];
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int *attempts_before_fail        = NULL;
+	FILE *file_stream                = NULL;
+	int function_index               = 0;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	result = libbfio_handle_initialize(
+	          &file_io_handle,
+	          (intptr_t *) data,
+	          NULL,
+	          NULL,
+	          &vmdk_test_support_io_open,
+	          &vmdk_test_support_io_close,
+	          &vmdk_test_support_io_read,
+	          NULL,
+	          &vmdk_test_support_io_seek_offset,
+	          NULL,
+	          &vmdk_test_support_io_is_open,
+	          NULL,
+	          LIBBFIO_FLAG_IO_HANDLE_NON_MANAGED,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with open failing and with close failing
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		vmdk_test_support_io_open_result  = ( test_number == 0 ) ? -1 : 1;
+		vmdk_test_support_io_close_result = ( test_number == 1 ) ? -1 : 0;
+
+		result = libvmdk_check_file_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	vmdk_test_support_io_close_result = 0;
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A directory can be opened on some platforms but not read
+	 */
+	result = libvmdk_check_file_signature(
+	          ".",
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test libvmdk_check_file_signature with the memory and lock functions failing
+	 */
+	file_stream = file_stream_open(
+	               "vmdk_test_support.signature",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "write_count",
+	 (size_t) file_stream_write(
+	           file_stream,
+	           "KDMV",
+	           4 ),
+	 (size_t) 4 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	for( function_index = 0;
+	     function_index < 3;
+	     function_index++ )
+	{
+		attempts_before_fail = NULL;
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+		if( function_index == 0 )
+		{
+			attempts_before_fail = &vmdk_test_malloc_attempts_before_fail;
+		}
+#if defined( OPTIMIZATION_DISABLED )
+		else if( function_index == 1 )
+		{
+			attempts_before_fail = &vmdk_test_memcpy_attempts_before_fail;
+		}
+#endif
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+		if( function_index == 2 )
+		{
+			attempts_before_fail = &vmdk_test_pthread_rwlock_destroy_attempts_before_fail;
+		}
+#endif
+		if( attempts_before_fail == NULL )
+		{
+			continue;
+		}
+		for( test_number = 0;
+		     test_number < 32;
+		     test_number++ )
+		{
+			*attempts_before_fail = test_number;
+
+			result = libvmdk_check_file_signature(
+			          "vmdk_test_support.signature",
+			          &error );
+
+			if( error != NULL )
+			{
+				VMDK_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				libcerror_error_free(
+				 &error );
+			}
+			else
+			{
+				VMDK_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			if( *attempts_before_fail != -1 )
+			{
+				*attempts_before_fail = -1;
+
+				break;
+			}
+		}
+		VMDK_TEST_ASSERT_LESS_THAN_INT(
+		 "test_number",
+		 test_number,
+		 32 );
+	}
+	remove(
+	 "vmdk_test_support.signature" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	vmdk_test_support_io_open_result  = 1;
+	vmdk_test_support_io_close_result = 0;
+
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "vmdk_test_support.signature" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -766,6 +1169,14 @@ int main(
 	 vmdk_test_set_codepage );
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
+
+	VMDK_TEST_RUN(
+	 "libvmdk_check_file_signature_variants",
+	 vmdk_test_check_file_signature_variants );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_check_file_signature_failures",
+	 vmdk_test_check_file_signature_failures );
 
 	VMDK_TEST_RUN_WITH_ARGS(
 	 "libvmdk_check_file_signature",

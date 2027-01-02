@@ -652,6 +652,10 @@ int vmdk_test_grain_data_read_element_data(
 	int element_index                  = 0;
 	int result                         = 0;
 
+#if defined( HAVE_VMDK_TEST_MEMORY )
+	int test_number                    = 0;
+#endif
+
 	/* Initialize test
 	 */
 	result = libvmdk_io_handle_initialize(
@@ -837,6 +841,90 @@ int vmdk_test_grain_data_read_element_data(
 	libfdata_list_free(
 	 &grains_list,
 	 NULL );
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+
+	/* Test reading a compressed grain with each of the memory allocations failing
+	 */
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		result = libfdata_list_initialize(
+		          &grains_list,
+		          (intptr_t *) io_handle,
+		          NULL,
+		          NULL,
+		          (int (*)(intptr_t *, intptr_t *, libfdata_list_element_t *, libfdata_cache_t *, int, off64_t, size64_t, uint32_t, uint8_t, libcerror_error_t **)) &libvmdk_grain_data_read_element_data,
+		          NULL,
+		          0,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfdata_list_append_element(
+		          grains_list,
+		          &element_index,
+		          0,
+		          0,
+		          39,
+		          LIBVMDK_RANGE_FLAG_IS_COMPRESSED,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		grain_data = NULL;
+
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libfdata_list_get_element_value_by_index(
+		          grains_list,
+		          (intptr_t *) file_io_pool,
+		          (libfdata_cache_t *) cache,
+		          0,
+		          (intptr_t **) &grain_data,
+		          LIBFDATA_READ_FLAG_IGNORE_CACHE,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			libfdata_list_free(
+			 &grains_list,
+			 NULL );
+
+			break;
+		}
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+
+		libfdata_list_free(
+		 &grains_list,
+		 NULL );
+	}
+	VMDK_TEST_ASSERT_LESS_THAN_INT(
+	 "test_number",
+	 test_number,
+	 64 );
+
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
 
 	/* Test error cases directly
 	 */

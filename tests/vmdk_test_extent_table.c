@@ -35,12 +35,14 @@
 #include "vmdk_test_libvmdk.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_memory.h"
+#include "vmdk_test_rwlock.h"
 #include "vmdk_test_unused.h"
 
 #include "../libvmdk/libvmdk_definitions.h"
 #include "../libvmdk/libvmdk_extent_table.h"
 #include "../libvmdk/libvmdk_extent_values.h"
 #include "../libvmdk/libvmdk_io_handle.h"
+#include "../libvmdk/libvmdk_libuna.h"
 
 #if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT )
 
@@ -3827,6 +3829,531 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvmdk_extent_table_get_extent_data_file_path function with a narrow codepage
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_extent_table_get_extent_data_file_path_codepage(
+     void )
+{
+	const char *extent_filename            = "caf\xc3\xa9.vmdk";
+	libcerror_error_t *error               = NULL;
+	libvmdk_extent_table_t *extent_table   = NULL;
+	libvmdk_extent_values_t *extent_values = NULL;
+	libvmdk_io_handle_t *io_handle         = NULL;
+	char *path                             = NULL;
+	size_t path_size                       = 0;
+	int codepage                           = 0;
+	int result                             = 0;
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+	int test_number                        = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = libvmdk_get_codepage(
+	          &codepage,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_initialize(
+	          &extent_table,
+	          io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_values_initialize(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_values_set_filename(
+	          extent_values,
+	          extent_filename,
+	          narrow_string_length(
+	           extent_filename ),
+	          0,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test regular cases, the path is in the codepage
+	 */
+	result = libvmdk_set_codepage(
+	          LIBUNA_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_get_extent_data_file_path(
+	          extent_table,
+	          extent_values,
+	          &path,
+	          &path_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_EQUAL_SIZE(
+	 "path_size",
+	 path_size,
+	 (size_t) 10 );
+
+	result = memory_compare(
+	          path,
+	          "caf\xe9.vmdk",
+	          10 );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 path );
+
+	path = NULL;
+
+#if defined( HAVE_VMDK_TEST_MEMORY )
+
+	/* Test with each of the memory allocations failing
+	 */
+	for( test_number = 0;
+	     test_number < 16;
+	     test_number++ )
+	{
+		vmdk_test_malloc_attempts_before_fail = test_number;
+
+		result = libvmdk_extent_table_get_extent_data_file_path(
+		          extent_table,
+		          extent_values,
+		          &path,
+		          &path_size,
+		          &error );
+
+		if( vmdk_test_malloc_attempts_before_fail != -1 )
+		{
+			vmdk_test_malloc_attempts_before_fail = -1;
+
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			break;
+		}
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "path",
+		 path );
+
+		libcerror_error_free(
+		 &error );
+	}
+	VMDK_TEST_ASSERT_LESS_THAN_INT(
+	 "test_number",
+	 test_number,
+	 16 );
+
+	memory_free(
+	 path );
+
+	path = NULL;
+
+#endif /* defined( HAVE_VMDK_TEST_MEMORY ) */
+
+	/* Clean up
+	 */
+	result = libvmdk_set_codepage(
+	          codepage,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_values_free(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_free(
+	          &extent_table,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( codepage != 0 )
+	{
+		libvmdk_set_codepage(
+		 codepage,
+		 NULL );
+	}
+	if( path != NULL )
+	{
+		memory_free(
+		 path );
+	}
+	if( extent_values != NULL )
+	{
+		libvmdk_extent_values_free(
+		 &extent_values,
+		 NULL );
+	}
+	if( extent_table != NULL )
+	{
+		libvmdk_extent_table_free(
+		 &extent_table,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libvmdk_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libvmdk_extent_table_join_extent_data_file_path function with invalid arguments,
+ * the path functions with a filename that is not valid UTF-8 and freeing with the locks failing
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_extent_table_join_path_and_free_failures(
+     void )
+{
+	uint8_t invalid_filename[ 3 ] = { 0xff, 0xfe, 0 };
+
+	libcerror_error_t *error               = NULL;
+	libvmdk_extent_table_t *extent_table   = NULL;
+	libvmdk_extent_values_t *extent_values = NULL;
+	libvmdk_io_handle_t *io_handle         = NULL;
+	char *path                             = NULL;
+	size_t path_size                       = 0;
+	int codepage                           = 0;
+	int result                             = 0;
+	int test_number                        = 0;
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+	int disk_type                          = 0;
+	int image_index                        = 0;
+#endif
+
+	result = libvmdk_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_initialize(
+	          &extent_table,
+	          io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with: a missing extent table, filename, path or path size
+	 * and a filename size of 0 or that exceeds the maximum
+	 */
+	for( test_number = 0;
+	     test_number < 6;
+	     test_number++ )
+	{
+		result = libvmdk_extent_table_join_extent_data_file_path(
+		          ( test_number == 0 ) ? NULL : extent_table,
+		          ( test_number == 1 ) ? NULL : "a.vmdk",
+		          ( test_number == 4 ) ? 0 : ( ( test_number == 5 ) ? (size_t) SSIZE_MAX : 7 ),
+		          ( test_number == 2 ) ? NULL : &path,
+		          ( test_number == 3 ) ? NULL : &path_size,
+		          &error );
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "path",
+		 path );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test a filename that is not valid UTF-8 with a narrow codepage
+	 */
+	result = libvmdk_extent_values_initialize(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_values_set_filename(
+	          extent_values,
+	          (char *) invalid_filename,
+	          2,
+	          0,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_get_codepage(
+	          &codepage,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_set_codepage(
+	          LIBUNA_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_get_extent_data_file_path(
+	          extent_table,
+	          extent_values,
+	          &path,
+	          &path_size,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvmdk_set_codepage(
+	          codepage,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_values_free(
+	          &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvmdk_extent_table_free(
+	          &extent_table,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+
+	/* Test libvmdk_extent_table_free with the lock of one of the lists, caches or streams failing to destroy
+	 */
+	for( image_index = 0;
+	     image_index < 2;
+	     image_index++ )
+	{
+		disk_type = LIBVMDK_DISK_TYPE_MONOLITHIC_FLAT;
+
+		if( image_index == 1 )
+		{
+			disk_type = LIBVMDK_DISK_TYPE_MONOLITHIC_SPARSE;
+		}
+		for( test_number = 0;
+		     test_number < 32;
+		     test_number++ )
+		{
+			result = libvmdk_extent_table_initialize(
+			          &extent_table,
+			          io_handle,
+			          &error );
+
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libvmdk_extent_table_initialize_extents(
+			          extent_table,
+			          1,
+			          disk_type,
+			          &error );
+
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			vmdk_test_pthread_rwlock_destroy_attempts_before_fail = test_number;
+
+			result = libvmdk_extent_table_free(
+			          &extent_table,
+			          &error );
+
+			if( vmdk_test_pthread_rwlock_destroy_attempts_before_fail != -1 )
+			{
+				vmdk_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+				VMDK_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				break;
+			}
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+
+			if( extent_table != NULL )
+			{
+				result = libvmdk_extent_table_free(
+				          &extent_table,
+				          &error );
+
+				VMDK_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+		}
+		VMDK_TEST_ASSERT_LESS_THAN_INT(
+		 "test_number",
+		 test_number,
+		 32 );
+	}
+#endif /* defined( HAVE_VMDK_TEST_RWLOCK ) */
+
+	result = libvmdk_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( codepage != 0 )
+	{
+		libvmdk_set_codepage(
+		 codepage,
+		 NULL );
+	}
+	if( extent_values != NULL )
+	{
+		libvmdk_extent_values_free(
+		 &extent_values,
+		 NULL );
+	}
+	if( extent_table != NULL )
+	{
+		libvmdk_extent_table_free(
+		 &extent_table,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libvmdk_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
 
 /* The main program
@@ -3889,6 +4416,14 @@ int main(
 	VMDK_TEST_RUN(
 	 "libvmdk_extent_table_get_extent_data_file_path",
 	 vmdk_test_extent_table_get_extent_data_file_path );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_extent_table_get_extent_data_file_path_codepage",
+	 vmdk_test_extent_table_get_extent_data_file_path_codepage );
+
+	VMDK_TEST_RUN(
+	 "libvmdk_extent_table_join_path_and_free_failures",
+	 vmdk_test_extent_table_join_path_and_free_failures );
 
 #if defined( HAVE_WIDE_CHARACTER_TYPE )
 

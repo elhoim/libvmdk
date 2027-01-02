@@ -32,11 +32,16 @@
 #endif
 
 #include "vmdk_test_libcerror.h"
+#include "vmdk_test_libc.h"
 #include "vmdk_test_macros.h"
 #include "vmdk_test_memory.h"
+#include "vmdk_test_rwlock.h"
 #include "vmdk_test_unused.h"
 
 #include "../vmdktools/info_handle.h"
+#include "../libvmdk/libvmdk_extent_values.h"
+#include "../libvmdk/libvmdk_handle.h"
+#include "../libvmdk/libvmdk_libcdata.h"
 
 /* Helper to write a test descriptor file
  * Returns 1 if successful or -1 on error
@@ -756,6 +761,542 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the info_handle functions with an unknown disk type and with library functions that fail
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_info_handle_file_fprint_error_cases(
+     void )
+{
+	system_character_t *filenames[ 1 ];
+
+	FILE *file_stream              = NULL;
+	info_handle_t *info_handle     = NULL;
+	libcerror_error_t *error       = NULL;
+	libvmdk_handle_t *input_handle = NULL;
+	int result                     = 0;
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+	int test_number                = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream = file_stream_open(
+	               "vmdk_test_tools_info_handle.log",
+	               FILE_STREAM_OPEN_WRITE );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	info_handle->notify_stream = file_stream;
+
+	/* Test info_handle_file_fprint without input handle
+	 */
+	input_handle              = info_handle->input_handle;
+	info_handle->input_handle = NULL;
+
+	result = info_handle_file_fprint(
+	          info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	info_handle->input_handle = input_handle;
+	input_handle              = NULL;
+
+	/* Test info_handle_file_fprint with an input handle that is not open
+	 */
+	result = info_handle_file_fprint(
+	          info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test info_handle_file_fprint with an unknown create type
+	 */
+	result = vmdk_test_tools_info_handle_write_descriptor(
+	          "vmdk_test_ih.vmdk",
+	          "bogus",
+	          "abcdef01",
+	          "parent.vmdk",
+	          "RW 8 FLAT \"flat.vmdk\" 0\n" );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_ih.vmdk" );
+
+	result = info_handle_open_input(
+	          info_handle,
+	          filenames,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_file_fprint(
+	          info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VMDK_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+
+	/* Test info_handle_file_fprint with each of the library functions failing to grab the lock
+	 */
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		vmdk_test_pthread_rwlock_rdlock_attempts_before_fail = test_number;
+
+		result = info_handle_file_fprint(
+		          info_handle,
+		          &error );
+
+		if( vmdk_test_pthread_rwlock_rdlock_attempts_before_fail != -1 )
+		{
+			vmdk_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+
+			VMDK_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			break;
+		}
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	VMDK_TEST_ASSERT_LESS_THAN_INT(
+	 "test_number",
+	 test_number,
+	 64 );
+
+#endif /* defined( HAVE_VMDK_TEST_RWLOCK ) */
+
+	result = info_handle_close(
+	          info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Clean up
+	 */
+	info_handle->notify_stream = stdout;
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#if defined( HAVE_VMDK_TEST_RWLOCK )
+
+	/* Test info_handle_free with the input handle failing to free
+	 */
+	vmdk_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	if( vmdk_test_pthread_rwlock_destroy_attempts_before_fail != -1 )
+	{
+		vmdk_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "info_handle",
+		 info_handle );
+
+		libcerror_error_free(
+		 &error );
+	}
+#else
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_VMDK_TEST_RWLOCK ) */
+
+	vmdk_test_tools_info_handle_remove_file(
+	 "vmdk_test_ih.vmdk" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle->notify_stream = stdout;
+
+		if( input_handle != NULL )
+		{
+			info_handle->input_handle = input_handle;
+		}
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	vmdk_test_tools_info_handle_remove_file(
+	 "vmdk_test_ih.vmdk" );
+
+	return( 0 );
+}
+
+#if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT )
+
+/* Tests the info_handle functions with an input handle that is damaged
+ * Returns 1 if successful or 0 if not
+ */
+int vmdk_test_tools_info_handle_damaged_input_handle(
+     void )
+{
+	system_character_t *filenames[ 1 ];
+	char line[ 128 ];
+
+	FILE *file_stream                          = NULL;
+	info_handle_t *info_handle                 = NULL;
+	libcerror_error_t *error                   = NULL;
+	libvmdk_extent_values_t *extent_values     = NULL;
+	libvmdk_handle_t *input_handle             = NULL;
+	libvmdk_internal_handle_t *internal_handle = NULL;
+	libvmdk_io_handle_t *io_handle             = NULL;
+	int extent_type                            = 0;
+	int number_of_unknown_types                = 0;
+	int result                                 = 0;
+
+#if defined( HAVE_VMDK_TEST_LIBC )
+	int test_number                            = 0;
+#endif
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream = file_stream_open(
+	               "vmdk_test_tools_info_handle.log",
+	               FILE_STREAM_OPEN_WRITE );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	info_handle->notify_stream = file_stream;
+
+	/* Test info_handle_open_input and info_handle_close without input handle
+	 */
+	input_handle              = info_handle->input_handle;
+	info_handle->input_handle = NULL;
+
+	filenames[ 0 ] = _SYSTEM_STRING( "vmdk_test_ih.vmdk" );
+
+	result = info_handle_open_input(
+	          info_handle,
+	          filenames,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_close(
+	          info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	info_handle->input_handle = input_handle;
+	input_handle              = NULL;
+
+	/* Test info_handle_signal_abort with the input handle failing to signal abort
+	 */
+	internal_handle            = (libvmdk_internal_handle_t *) info_handle->input_handle;
+	io_handle                  = internal_handle->io_handle;
+	internal_handle->io_handle = NULL;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	internal_handle->io_handle = io_handle;
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = vmdk_test_tools_info_handle_write_descriptor(
+	          "vmdk_test_ih.vmdk",
+	          "monolithicFlat",
+	          "ffffffff",
+	          NULL,
+	          "RW 8 FLAT \"flat.vmdk\" 0\n" );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_open_input(
+	          info_handle,
+	          filenames,
+	          1,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VMDK_TEST_LIBC )
+
+	/* The sizes are printed without unit when the locale cannot be retrieved
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		vmdk_test_localeconv_attempts_before_fail = test_number;
+
+		result = info_handle_file_fprint(
+		          info_handle,
+		          &error );
+
+		vmdk_test_localeconv_attempts_before_fail = -1;
+
+		VMDK_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		VMDK_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+	}
+#endif /* defined( HAVE_VMDK_TEST_LIBC ) */
+
+	/* Test with an unknown extent type
+	 */
+	result = libcdata_array_get_entry_by_index(
+	          internal_handle->extent_values_array,
+	          0,
+	          (intptr_t **) &extent_values,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	extent_type         = extent_values->type;
+	extent_values->type = 0xff;
+
+	result = info_handle_file_fprint(
+	          info_handle,
+	          &error );
+
+	extent_values->type = extent_type;
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_close(
+	          info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	info_handle->notify_stream = stdout;
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Check that the unknown extent type was printed
+	 */
+	file_stream = file_stream_open(
+	               "vmdk_test_tools_info_handle.log",
+	               FILE_STREAM_OPEN_READ );
+
+	VMDK_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	while( fgets(
+	        line,
+	        128,
+	        file_stream ) != NULL )
+	{
+		if( narrow_string_compare(
+		     line,
+		     "\tType\t\t\t\t: Unknown",
+		     18 ) == 0 )
+		{
+			number_of_unknown_types++;
+		}
+	}
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "number_of_unknown_types",
+	 number_of_unknown_types,
+	 1 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	VMDK_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	vmdk_test_tools_info_handle_remove_file(
+	 "vmdk_test_ih.vmdk" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle->notify_stream = stdout;
+
+		if( input_handle != NULL )
+		{
+			info_handle->input_handle = input_handle;
+		}
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	vmdk_test_tools_info_handle_remove_file(
+	 "vmdk_test_ih.vmdk" );
+
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -786,6 +1327,18 @@ int main(
 	VMDK_TEST_RUN(
 	 "info_handle_file_fprint",
 	 vmdk_test_tools_info_handle_file_fprint );
+
+	VMDK_TEST_RUN(
+	 "info_handle_file_fprint_error_cases",
+	 vmdk_test_tools_info_handle_file_fprint_error_cases );
+
+#if defined( __GNUC__ ) && !defined( LIBVMDK_DLL_IMPORT )
+
+	VMDK_TEST_RUN(
+	 "info_handle_damaged_input_handle",
+	 vmdk_test_tools_info_handle_damaged_input_handle );
+
+#endif
 
 	return( EXIT_SUCCESS );
 
